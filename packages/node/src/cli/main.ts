@@ -57,6 +57,6 @@ function printUsage(): void {
   parity     生成 -> 回读 -> 与 legacy golden 对比
   hash       生成并输出 sha256 前 16 位
   perf       性能记录；--compare 对比最近两次记录
-  gate       lint + parity + hash + perf
+  gate       lint + parity + hash + kb (validate --strict / reconcile) + perf
   kb         材料知识库门禁：validate / reconcile / query / render-md`);
 }

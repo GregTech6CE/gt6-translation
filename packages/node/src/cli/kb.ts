@@ -20,6 +20,7 @@ import {
   type KnowledgeBase,
   type QueryHit,
   type ReconcileReport,
+  type ValidationReport,
 } from '@gt6tg/core';
 import { assertArtifactWritable, artifactRoot, pathExists, repoRelative, repoRoot, resolveInsideRepo } from '../paths';
 
@@ -63,7 +64,17 @@ async function loadKnowledgeBase(): Promise<LoadedKnowledgeBase> {
   };
 }
 
-function printReport(report: ReturnType<typeof validateKnowledgeBase>): void {
+/** 计算 `kb validate` 退出码：`--strict` 下任意 warning 同样阻断。 */
+export function resolveValidateExitCode(
+  report: Pick<ValidationReport, 'ok' | 'warnings'>,
+  args: readonly string[] = [],
+): number {
+  if (!report.ok) return 1;
+  if (args.includes('--strict') && report.warnings.length > 0) return 1;
+  return 0;
+}
+
+function printReport(report: ValidationReport, strict: boolean): void {
   const { stats } = report;
   const glossarySegment = stats.glossary > 0 ? `、术语 ${stats.glossary} 条` : '';
   console.log(
@@ -80,16 +91,19 @@ function printReport(report: ReturnType<typeof validateKnowledgeBase>): void {
   for (const error of report.errors) {
     console.error(`[kb] error ${error.code}${error.subject ? ` (${error.subject})` : ''}: ${error.message}`);
   }
+  const passed = resolveValidateExitCode(report, strict ? ['--strict'] : []) === 0;
+  const modeNote = strict ? '（严格零 warning）' : '';
   console.log(
-    `[kb] validate ${report.ok ? '通过' : '失败'}：error ${report.errors.length}、warning ${report.warnings.length}`,
+    `[kb] validate${modeNote} ${passed ? '通过' : '失败'}：error ${report.errors.length}、warning ${report.warnings.length}`,
   );
 }
 
-async function runValidate(): Promise<number> {
+async function runValidate(args: readonly string[]): Promise<number> {
+  const strict = args.includes('--strict');
   const { knowledgeBase } = await loadKnowledgeBase();
   const report = validateKnowledgeBase(knowledgeBase.materials, knowledgeBase.derivations, knowledgeBase.glossary);
-  printReport(report);
-  return report.ok ? 0 : 1;
+  printReport(report, strict);
+  return resolveValidateExitCode(report, args);
 }
 
 function readOption(args: readonly string[], name: string): string | undefined {
@@ -263,7 +277,7 @@ function printUsage(): void {
   console.log(`用法：gt6tg kb <command> [options]
 
 命令：
-  validate                 schema、键、出处与中文撞车门禁
+  validate [--strict]      schema、键、出处与中文撞车门禁（--strict 零 warning）
   reconcile [--gt6ce <p>]  双端对账 gt.material.*（2,227）与 material.gt6ce.*（1,666）
   query <term> [--json]    按 id/英文/中文/符号/语言键检索材料
   render-md [--out <path>] 按需导出阅读视图（默认 packages/node/dist/materials/）`);
@@ -275,7 +289,7 @@ export async function runKb(args: string[]): Promise<number> {
   const rest = args.slice(1);
   switch (command) {
     case 'validate':
-      return runValidate();
+      return runValidate(rest);
     case 'reconcile':
       return runReconcile(rest);
     case 'query':
