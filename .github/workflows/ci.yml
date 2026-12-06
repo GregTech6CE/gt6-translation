@@ -85,6 +85,12 @@ jobs:
         working-directory: packages/node
         run: npm run parity
 
+      - name: 知识库门禁（kb:validate / kb:reconcile）
+        working-directory: packages/node
+        run: |
+          npm run kb:validate
+          npm run kb:reconcile
+
       - name: web 构建
         working-directory: packages/web
         run: |
