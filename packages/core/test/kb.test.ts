@@ -1,0 +1,589 @@
+import { describe, expect, it } from 'vitest';
+import {
+  collectKeyOwners,
+  detectUnicodeRisks,
+  formatComposition,
+  formatSymbol,
+  glossaryRecordSchema,
+  materialDerivationsSchema,
+  materialRecordSchema,
+  parseJsonl,
+  parseKnowledgeBase,
+  queryKnowledgeBase,
+  reconcileMaterialKeys,
+  renderMaterialsMarkdown,
+  validateKnowledgeBase,
+  type GlossaryRecord,
+  type KnowledgeBase,
+  type MaterialDerivationsConfig,
+  type MaterialRecord,
+} from '../src/kb/index.ts';
+
+function material(overrides: Partial<MaterialRecord> & Pick<MaterialRecord, 'id'>): MaterialRecord {
+  const base: MaterialRecord = {
+    id: overrides.id,
+    admission: 'rule:consensus',
+    keys: {},
+    en: { canonical: overrides.id },
+    zh: { canonical: '测试' },
+    category: 'other',
+    states: ['solid'],
+    origin: { kind: 'real-world', source: '现实', evidence: 'inferred' },
+    targets: { gt6ce: 'legacy-only' },
+  };
+  return { ...base, ...overrides };
+}
+
+function glossary(overrides: Partial<GlossaryRecord> & Pick<GlossaryRecord, 'id'>): GlossaryRecord {
+  const base: GlossaryRecord = {
+    id: overrides.id,
+    domain: 'prefix',
+    en: { canonical: overrides.id },
+    zh: { canonical: '术语' },
+  };
+  return { ...base, ...overrides };
+}
+
+const emptyDerivations: MaterialDerivationsConfig = { version: 1, families: [], internalPlaceholders: [] };
+
+function knowledgeBase(
+  materials: MaterialRecord[],
+  glossaryRecords: GlossaryRecord[] = [],
+  derivations: MaterialDerivationsConfig = emptyDerivations,
+): KnowledgeBase {
+  return { materials, glossary: glossaryRecords, derivations };
+}
+
+describe('kb schema', () => {
+  it('接受最小合法记录与合法 admission / symbol', () => {
+    expect(materialRecordSchema.safeParse(material({ id: 'iron', symbol: { gt6: 'Fe', gt6ce: 'Fe' } })).success).toBe(
+      true,
+    );
+    expect(materialRecordSchema.safeParse(material({ id: 'iron', admission: 'manual:#61' })).success).toBe(true);
+    expect(glossaryRecordSchema.safeParse(glossary({ id: 'prefix-ingot' })).success).toBe(true);
+  });
+
+  it('拒绝非法 admission、空的 symbol、suffix 与工作流状态字段', () => {
+    expect(materialRecordSchema.safeParse({ ...material({ id: 'iron' }), admission: 'manual' }).success).toBe(false);
+    expect(materialRecordSchema.safeParse({ ...material({ id: 'iron' }), status: 'provisional' }).success).toBe(false);
+    expect(materialRecordSchema.safeParse({ ...material({ id: 'iron' }), symbol: {} }).success).toBe(false);
+    expect(
+      materialRecordSchema.safeParse({ ...material({ id: 'black' }), en: { canonical: 'Black', suffix: 'Dye' } })
+        .success,
+    ).toBe(false);
+    expect(
+      materialRecordSchema.safeParse({ ...material({ id: 'black' }), zh: { canonical: '黑色', suffix: '染料' } })
+        .success,
+    ).toBe(false);
+  });
+
+  it('拒绝含 <br> 或空白的语言键', () => {
+    const withBr = material({ id: 'iron', keys: { gt6: ['gt.material.Iron<br>gt.material.Fe'] } });
+    expect(materialRecordSchema.safeParse(withBr).success).toBe(false);
+    const withSpace = material({ id: 'iron', keys: { gt6: ['gt.material. Iron'] } });
+    expect(materialRecordSchema.safeParse(withSpace).success).toBe(false);
+  });
+
+  it('拒绝未知字段与非 kebab-case 的 id', () => {
+    expect(materialRecordSchema.safeParse({ ...material({ id: 'iron' }), extra: 1 }).success).toBe(false);
+    expect(materialRecordSchema.safeParse(material({ id: 'Iron' })).success).toBe(false);
+  });
+
+  it('composition 可省略，但写了就必须含非空 formula 与 source', () => {
+    const withComp = material({ id: 'iron', composition: { formula: 'Fe', source: '现实' } });
+    expect(materialRecordSchema.safeParse(withComp).success).toBe(true);
+    expect(formatComposition(withComp.composition)).toBe('Fe（来源：现实）');
+    expect(formatSymbol({ gt6: 'Fe', gt6ce: 'Fe' })).toBe('Fe');
+    expect(formatSymbol({ gt6: 'P', gt6ce: 'Ca₃(PO₄)₂' })).toBe('P / CE:Ca₃(PO₄)₂');
+    expect(
+      materialRecordSchema.safeParse({ ...material({ id: 'iron' }), composition: { formula: '', source: '现实' } })
+        .success,
+    ).toBe(false);
+    expect(materialRecordSchema.safeParse({ ...material({ id: 'iron' }), composition: 'Fe' }).success).toBe(false);
+  });
+
+  it('traits 只接受与类别正交的受控词', () => {
+    expect(materialRecordSchema.safeParse(material({ id: 'iron', traits: ['metal', 'ore'] })).success).toBe(true);
+    expect(materialRecordSchema.safeParse({ ...material({ id: 'iron' }), traits: ['wood'] }).success).toBe(false);
+    expect(materialRecordSchema.safeParse({ ...material({ id: 'iron' }), traits: ['removed-in-ce'] }).success).toBe(
+      false,
+    );
+  });
+
+  it('zh.legacy 是带 source 与 status 的条目数组', () => {
+    const record = material({
+      id: 'trinium',
+      zh: { canonical: '三元金属', legacy: [{ text: '特林金属', source: 'gt6-lang', status: 'legacy' }] },
+    });
+    expect(materialRecordSchema.safeParse(record).success).toBe(true);
+    expect(
+      materialRecordSchema.safeParse({ ...record, zh: { canonical: '三元金属', legacy: '特林金属' } }).success,
+    ).toBe(false);
+    expect(
+      materialRecordSchema.safeParse({
+        ...record,
+        zh: { canonical: '三元金属', legacy: [{ text: '特林金属', source: 'gt6-lang', status: 'obsolete' }] },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('派生配置 schema 支持 deferredModifiers 并拒绝非法族类型与重复元素', () => {
+    const config: MaterialDerivationsConfig = {
+      version: 1,
+      families: [
+        {
+          id: 'antimatter',
+          kind: 'derived',
+          description: '反物质镜像',
+          template: { en: 'Anti{base}', zh: '反{base}' },
+          keyPatterns: ['^gt\\.material\\.Anti[A-Z]'],
+        },
+      ],
+      internalPlaceholders: [{ keys: ['gt.material.NULL'], reason: '占位' }],
+      deferredModifiers: [
+        { id: 'dark', keys: ['gt.material.Dark', 'material.gt6ce.dark'], reason: '阶段二迁入术语表' },
+      ],
+    };
+    expect(materialDerivationsSchema.safeParse(config).success).toBe(true);
+    expect(materialDerivationsSchema.safeParse({ ...config, version: 2 }).success).toBe(false);
+    expect(
+      materialDerivationsSchema.safeParse({ ...config, families: [{ ...config.families[0], kind: 'exact' }] }).success,
+    ).toBe(false);
+    expect(materialRecordSchema.safeParse({ ...material({ id: 'iron' }), states: ['solid', 'solid'] }).success).toBe(
+      false,
+    );
+    expect(materialRecordSchema.safeParse({ ...material({ id: 'iron' }), traits: ['metal', 'metal'] }).success).toBe(
+      false,
+    );
+    expect(
+      materialRecordSchema.safeParse({ ...material({ id: 'iron' }), en: { canonical: 'Iron', aliases: ['Fe', 'Fe'] } })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('kb loader', () => {
+  it('逐行解析并报告坏行行号', () => {
+    const text = `${JSON.stringify(material({ id: 'a' }))}\n\nnot-json\n${JSON.stringify(material({ id: 'b' }))}\n`;
+    const parsed = parseJsonl(text, materialRecordSchema, 'materials.jsonl');
+    expect(parsed.records.map((record) => record.id)).toEqual(['a', 'b']);
+    expect(parsed.issues).toHaveLength(1);
+    expect(parsed.issues[0]?.line).toBe(3);
+  });
+
+  it('阶段一省略 glossary 时默认按空表解析', () => {
+    const parsed = parseKnowledgeBase({
+      materials: `${JSON.stringify(material({ id: 'iron' }))}\n`,
+      derivations: JSON.stringify(emptyDerivations),
+    });
+    expect(parsed.issues).toHaveLength(0);
+    expect(parsed.knowledgeBase?.materials).toHaveLength(1);
+    expect(parsed.knowledgeBase?.glossary).toEqual([]);
+    expect(parsed.knowledgeBase?.derivations.families).toHaveLength(0);
+  });
+
+  it('任一文件结构错误时不返回半成品', () => {
+    const parsed = parseKnowledgeBase({
+      materials: `${JSON.stringify(material({ id: 'iron' }))}\n`,
+      derivations: '{}',
+    });
+    expect(parsed.knowledgeBase).toBeUndefined();
+    expect(parsed.issues.length).toBeGreaterThan(0);
+  });
+});
+
+describe('kb validate', () => {
+  it('干净知识库通过且对 TNT 全大写缩写免报未翻译 warning', () => {
+    const report = validateKnowledgeBase(
+      [
+        material({
+          id: 'iron',
+          en: { canonical: 'Iron' },
+          zh: { canonical: '铁' },
+          keys: { gt6: ['gt.material.Iron'] },
+        }),
+        material({ id: 'tnt', en: { canonical: 'TNT' }, zh: { canonical: 'TNT' }, keys: { gt6: ['gt.material.TNT'] } }),
+      ],
+      emptyDerivations,
+    );
+    expect(report.ok).toBe(true);
+    expect(report.errors).toHaveLength(0);
+    expect(report.warnings).toHaveLength(0);
+    expect(report.stats.materials).toBe(2);
+    expect(report.stats.materialKeys).toBe(2);
+  });
+
+  it('id 重复与键重复（含与 deferredModifiers 跨表重复）报错', () => {
+    const report = validateKnowledgeBase(
+      [
+        material({ id: 'iron', keys: { gt6: ['gt.material.Iron'] } }),
+        material({ id: 'iron', keys: { gt6: ['gt.material.Iron'] } }),
+      ],
+      {
+        version: 1,
+        families: [],
+        internalPlaceholders: [],
+        deferredModifiers: [{ id: 'iron-mod', keys: ['gt.material.Iron'], reason: '冲突测试' }],
+      },
+    );
+    expect(report.ok).toBe(false);
+    expect(report.errors.map((error) => error.code)).toContain('id.duplicate');
+    expect(report.errors.map((error) => error.code)).toContain('key.duplicate');
+  });
+
+  it('反循环出处门禁：origin.urls 拦截 MT.java、主仓根地址与残缺括号链接', () => {
+    const report = validateKnowledgeBase(
+      [
+        material({
+          id: 'iron',
+          zh: { canonical: '铁' },
+          origin: {
+            kind: 'real-world',
+            source: '现实',
+            evidence: 'verified',
+            urls: ['https://github.com/GregTech6/gregtech6/blob/master/src/main/java/gregapi/data/MT.java'],
+          },
+        }),
+        material({
+          id: 'granite',
+          zh: { canonical: '花岗岩' },
+          origin: {
+            kind: 'real-world',
+            source: '现实',
+            evidence: 'verified',
+            urls: ['https://github.com/GregTech6CE/GregTech6'],
+          },
+        }),
+        material({
+          id: 'bark',
+          zh: { canonical: '树皮' },
+          origin: {
+            kind: 'real-world',
+            source: '现实',
+            evidence: 'verified',
+            urls: ['https://en.wikipedia.org/wiki/Bark_(botany'],
+          },
+        }),
+      ],
+      emptyDerivations,
+    );
+    expect(report.ok).toBe(false);
+    expect(report.errors.filter((error) => error.code === 'origin.mt-ref')).toHaveLength(2);
+    expect(report.errors.filter((error) => error.code === 'url.unbalanced-parens')).toHaveLength(1);
+  });
+
+  it('拦截未还原的 Unicode 转义字面量', () => {
+    const report = validateKnowledgeBase(
+      [
+        material({
+          id: 'uf6',
+          zh: { canonical: '六氟化铀' },
+          symbol: { gt6: 'UF\\u2086' },
+        }),
+      ],
+      emptyDerivations,
+    );
+    expect(report.ok).toBe(false);
+    expect(report.errors.map((error) => error.code)).toContain('unicode.literal-escape');
+  });
+
+  it('中文撞车未登记时报错，登记 allowSameZhReason 后通过', () => {
+    const first = material({
+      id: 'nikoline-alloy',
+      en: { canonical: 'Nikoline Alloy' },
+      zh: { canonical: '蓝石合金' },
+    });
+    const second = material({
+      id: 'electrotine-alloy',
+      en: { canonical: 'Electrotine Alloy' },
+      zh: { canonical: '蓝石合金' },
+    });
+    const failing = validateKnowledgeBase([first, second], emptyDerivations);
+    expect(failing.ok).toBe(false);
+    expect(failing.errors.map((error) => error.code)).toEqual(['zh.collision', 'zh.collision']);
+
+    const allowed = validateKnowledgeBase(
+      [
+        { ...first, allowSameZhReason: '同一 Nikolite 系合金，历史合用' },
+        { ...second, allowSameZhReason: '同一 Nikolite 系合金，历史合用' },
+      ],
+      emptyDerivations,
+    );
+    expect(allowed.ok).toBe(true);
+    expect(allowed.warnings).toHaveLength(0);
+  });
+
+  it('规范译名含顿号或占位元信息报错', () => {
+    const report = validateKnowledgeBase([material({ id: 'foo', zh: { canonical: '甲、乙' } })], emptyDerivations);
+    expect(report.ok).toBe(false);
+    expect(report.errors[0]?.code).toBe('zh.forbidden-separator');
+
+    const placeholderReport = validateKnowledgeBase(
+      [material({ id: 'hsla', zh: { canonical: '未译（建议：HSLA钢）' } })],
+      emptyDerivations,
+    );
+    expect(placeholderReport.ok).toBe(false);
+    expect(placeholderReport.errors[0]?.code).toBe('zh.placeholder-meta');
+  });
+
+  it('variantOf 与 seeAlso 校验自引用、悬空引用，且有效变体可跳过 parity.missing-ce-key', () => {
+    const base = material({
+      id: 'oxygen',
+      keys: { gt6: ['gt.material.Oxygen'], gt6ce: ['material.gt6ce.oxygen'] },
+      en: { canonical: 'Oxygen' },
+      zh: { canonical: '氧气' },
+      states: ['gas'],
+      targets: { gt6ce: 'active' },
+      seeAlso: ['oxygen-liquid'],
+    });
+    const liquid = material({
+      id: 'oxygen-liquid',
+      variantOf: 'oxygen',
+      en: { canonical: 'Liquid Oxygen' },
+      zh: { canonical: '液氧' },
+      states: ['liquid'],
+      targets: { gt6ce: 'active' },
+      seeAlso: ['oxygen'],
+    });
+    const okReport = validateKnowledgeBase([base, liquid], emptyDerivations);
+    expect(okReport.ok).toBe(true);
+    expect(okReport.warnings).toHaveLength(0);
+
+    const selfReport = validateKnowledgeBase([material({ id: 'loop', variantOf: 'loop' })], emptyDerivations);
+    expect(selfReport.ok).toBe(false);
+    expect(selfReport.errors.map((error) => error.code)).toContain('material.self-variant');
+
+    const danglingReport = validateKnowledgeBase(
+      [material({ id: 'orphan', variantOf: 'missing-id', seeAlso: ['missing-see-also'] })],
+      emptyDerivations,
+    );
+    expect(danglingReport.ok).toBe(false);
+    expect(danglingReport.errors.map((error) => error.code)).toContain('material.dangling-variant');
+    expect(danglingReport.errors.map((error) => error.code)).toContain('kb.dangling-see-also');
+  });
+
+  it('targets.gt6ce 与 gt6ce 键必须自洽', () => {
+    const report = validateKnowledgeBase(
+      [material({ id: 'iron', targets: { gt6ce: 'removed' }, keys: { gt6ce: ['material.gt6ce.iron'] } })],
+      emptyDerivations,
+    );
+    expect(report.ok).toBe(false);
+    expect(report.errors.map((error) => error.code)).toContain('parity.removed-with-key');
+  });
+
+  it('无法编译的派生族正则报错', () => {
+    const report = validateKnowledgeBase([], {
+      version: 1,
+      families: [{ id: 'bad', kind: 'derived', description: '坏正则', keyPatterns: ['('] }],
+      internalPlaceholders: [],
+    });
+    expect(report.ok).toBe(false);
+    expect(report.errors[0]?.code).toBe('derivation.bad-regex');
+  });
+
+  it('composition 含未知占位或 notes 含也见于时报告对应问题', () => {
+    const report = validateKnowledgeBase(
+      [
+        material({
+          id: 'ardite',
+          composition: { formula: '未知（GT6 元素符号 Ar）', source: 'GT6' },
+          notes: '也见于：GT6',
+        }),
+      ],
+      emptyDerivations,
+    );
+    expect(report.ok).toBe(false);
+    expect(report.errors.map((entry) => entry.code)).toContain('composition.unknown');
+    expect(report.warnings.map((entry) => entry.code)).toContain('notes.also-in');
+  });
+});
+
+describe('kb reconcile', () => {
+  const derivations: MaterialDerivationsConfig = {
+    version: 1,
+    families: [
+      { id: 'antimatter', kind: 'derived', description: '反物质镜像', keyPatterns: ['^gt\\.material\\.Anti[A-Z]'] },
+    ],
+    internalPlaceholders: [{ keys: ['gt.material.NULL'], reason: '占位' }],
+    deferredModifiers: [{ id: 'dark', keys: ['gt.material.Dark'], reason: '阶段二迁入术语表' }],
+  };
+
+  it('把目标键 100% 分类为材料/术语/冻结修饰词/派生/占位/未解释', () => {
+    const materials = [material({ id: 'iron', keys: { gt6: ['gt.material.Iron'] } })];
+    const terms = [glossary({ id: 'prefix-ingot', keys: { gt6: ['gt.material.IngotTerm'] } })];
+    const report = reconcileMaterialKeys(
+      materials,
+      derivations,
+      [
+        'gt.material.Iron',
+        'gt.material.IngotTerm',
+        'gt.material.Dark',
+        'gt.material.AntiIron',
+        'gt.material.NULL',
+        'gt.material.Mystery',
+      ],
+      'gt6',
+      terms,
+    );
+    expect(report.counts).toEqual({
+      total: 6,
+      coveredByMaterials: 1,
+      coveredByGlossary: 1,
+      coveredByDeferredModifiers: 1,
+      derived: 1,
+      internalPlaceholders: 1,
+      unaccounted: 1,
+      duplicatedKeys: 0,
+    });
+    expect(report.derivedByFamily).toEqual({ antimatter: 1 });
+    expect(report.unaccounted).toEqual(['gt.material.Mystery']);
+  });
+
+  it('重复键只统计一次并报告归属冲突', () => {
+    const materials = [
+      material({ id: 'iron', keys: { gt6: ['gt.material.Iron'] } }),
+      material({ id: 'iron-dupe', keys: { gt6: ['gt.material.Iron'] } }),
+    ];
+    const report = reconcileMaterialKeys(materials, emptyDerivations, ['gt.material.Iron', 'gt.material.Iron'], 'gt6');
+    expect(report.counts.total).toBe(1);
+    expect(report.duplicatedKeys).toEqual(['gt.material.Iron']);
+  });
+
+  it('材料与冻结修饰词跨表重复键也报告 duplicatedKeys', () => {
+    const materials = [material({ id: 'dark-mat', keys: { gt6: ['gt.material.Dark'] } })];
+    const report = reconcileMaterialKeys(materials, derivations, ['gt.material.Dark'], 'gt6');
+    expect(report.duplicatedKeys).toEqual(['gt.material.Dark']);
+    expect(report.counts.duplicatedKeys).toBe(1);
+  });
+
+  it('同一条记录在两个命名空间写同一个键不算重复归属', () => {
+    const terms = [
+      glossary({ id: 'prefix-billet', keys: { gt6: ['oredict.prefix.billet'], gt6ce: ['oredict.prefix.billet'] } }),
+    ];
+    const report = reconcileMaterialKeys([], emptyDerivations, ['oredict.prefix.billet'], 'prefix', terms);
+    expect(report.counts.coveredByGlossary).toBe(1);
+    expect(report.duplicatedKeys).toEqual([]);
+    expect(collectKeyOwners(terms, 'glossary').get('oredict.prefix.billet')).toEqual(['glossary:prefix-billet']);
+  });
+});
+
+describe('kb query', () => {
+  const kb = knowledgeBase(
+    [
+      material({
+        id: 'trinium',
+        keys: { gt6: ['gt.material.Trinium'], gt6ce: ['material.gt6ce.trinium'] },
+        en: { canonical: 'Trinium', aliases: ['Ke'] },
+        zh: { canonical: '三元金属', legacy: [{ text: '特林金属', source: 'gt6-lang', status: 'legacy' }] },
+        symbol: { gt6: 'Ke', gt6ce: 'Ke' },
+      }),
+      material({
+        id: 'black',
+        en: { canonical: 'Black' },
+        zh: { canonical: '黑色' },
+      }),
+    ],
+    [glossary({ id: 'prefix-ingot', en: { canonical: 'Ingot' }, zh: { canonical: '锭' } })],
+  );
+
+  it('按 id、中文、英文别名、符号与语言键命中', () => {
+    expect(queryKnowledgeBase(kb, 'trinium')[0]?.id).toBe('trinium');
+    expect(queryKnowledgeBase(kb, '三元金属')[0]?.matchedOn).toBe('zh.canonical');
+    expect(queryKnowledgeBase(kb, 'Ke')[0]?.id).toBe('trinium');
+    expect(queryKnowledgeBase(kb, 'gt.material.Trinium')[0]?.matchedOn).toBe('keys.gt6');
+    expect(queryKnowledgeBase(kb, '特林金属')[0]?.matchedOn).toBe('zh.legacy');
+  });
+
+  it('可限定域与条数', () => {
+    expect(queryKnowledgeBase(kb, 'ingot', { domain: 'material' })).toHaveLength(0);
+    expect(queryKnowledgeBase(kb, 'ingot', { domain: 'glossary' })[0]?.kind).toBe('glossary');
+    expect(queryKnowledgeBase(kb, 'i', { limit: 1 })).toHaveLength(1);
+  });
+
+  it('空查询不返回结果', () => {
+    expect(queryKnowledgeBase(kb, '   ')).toEqual([]);
+  });
+});
+
+describe('kb render-md', () => {
+  const derivations: MaterialDerivationsConfig = {
+    version: 1,
+    families: [
+      {
+        id: 'antimatter',
+        kind: 'derived',
+        description: '反物质镜像',
+        template: { en: 'Anti{base}', zh: '反{base}' },
+        keyPatterns: ['^gt\\.material\\.Anti[A-Z]'],
+      },
+    ],
+    internalPlaceholders: [{ keys: ['gt.material.NULL'], reason: '内部占位' }],
+    deferredModifiers: [{ id: 'dark', keys: ['gt.material.Dark'], reason: '阶段二迁入术语表' }],
+  };
+
+  const kb: KnowledgeBase = {
+    materials: [
+      material({
+        id: 'iron',
+        keys: { gt6: ['gt.material.Iron', 'gt.material.Fe'] },
+        en: { canonical: 'Iron' },
+        zh: { canonical: '铁' },
+        symbol: { gt6: 'Fe', gt6ce: 'Fe' },
+        category: 'element',
+        origin: {
+          kind: 'real-world',
+          source: '现实',
+          evidence: 'verified',
+          urls: ['https://example.org/iron'],
+        },
+        targets: { gt6ce: 'active', mtRef: 'https://example.org/MT.java#L1' },
+        notes: '现实元素；含 | 竖线',
+      }),
+      material({
+        id: 'teslatite',
+        admission: 'manual:#62',
+        en: { canonical: 'Teslatite' },
+        zh: { canonical: '特斯拉石' },
+        category: 'gem',
+        origin: { kind: 'mod', source: 'BluePower', evidence: 'inferred' },
+      }),
+    ],
+    glossary: [],
+    derivations,
+  };
+
+  it('渲染确定性：两次结果字节级完全一致', () => {
+    expect(renderMaterialsMarkdown(kb)).toEqual(renderMaterialsMarkdown(kb));
+  });
+
+  it('阶段一无 glossary 时生成三个视图且不使用 <br> 合并多键', () => {
+    const docs = renderMaterialsMarkdown(kb);
+    expect(Object.keys(docs).sort()).toEqual(['derivations.md', 'index.md', 'materials.md']);
+    for (const content of Object.values(docs)) {
+      expect(content).not.toContain('<br>');
+    }
+    expect(docs['materials.md']).toContain('`gt.material.Iron` `gt.material.Fe`');
+    expect(docs['materials.md']).toContain('\\|');
+    expect(docs['derivations.md']).toContain('`gt.material.Dark`');
+  });
+
+  it('头部标明自动生成与阶段一单一事实源', () => {
+    const docs = renderMaterialsMarkdown(kb);
+    expect(docs['index.md']).toContain('knowledge/materials.jsonl');
+    expect(docs['index.md']).toContain('kb render-md');
+    expect(docs['materials.md']).toContain('自动生成');
+  });
+
+  it('按类别分节并统计条目数', () => {
+    const docs = renderMaterialsMarkdown(kb);
+    expect(docs['materials.md']).toContain('## 元素（1）');
+    expect(docs['materials.md']).toContain('## 宝石（1）');
+    expect(docs['index.md']).toContain('| 元素 | 1 |');
+  });
+
+  it('Unicode 风险检测可识别非 BMP、BMP 新增汉字区与扩展 A', () => {
+    expect(detectUnicodeRisks('铁').length).toBe(0);
+    expect(detectUnicodeRisks('鿬')[0]?.level).toBe('high');
+    expect(detectUnicodeRisks('䥑')[0]?.level).toBe('medium');
+  });
+});
