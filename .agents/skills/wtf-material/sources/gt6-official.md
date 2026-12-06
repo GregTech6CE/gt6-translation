@@ -10,6 +10,9 @@
 - 语言注册：https://github.com/GregTech6/gregtech6/blob/master/src/main/java/gregapi/lang/LanguageHandler.java
 - 跨模组矿辞统一映射：https://github.com/GregTech6/gregtech6/blob/master/src/main/java/gregapi/load/LoaderUnificationTargets.java
 - 化工与矿石处理配方：https://github.com/GregTech6/gregtech6/blob/master/src/main/java/gregtech/loaders/c/Loader_Recipes_Chem.java 、`Loader_Recipes_Ores.java`
+- GT6CE 移植版主仓库（高版本）：https://github.com/GregTech6CE/GregTech6
+  - 停注与兼容决策：`docs/decisions/parity/material-removal.md`
+  - 材料目录与语言键：`core/src/main/java/gregtech/content/material/catalog/`、`core/src/main/resources/assets/gt6ce/lang/`
 - NeoForge 移植版（非原版）：https://www.curseforge.com/minecraft/mc-mods/gregtech-6-neoforge（CurseForge/Modrinth 的通用用法见 `mod-release-pages.md`）
 
 ## 涵盖内容
@@ -19,6 +22,7 @@
 - `Loader_Recipes_Chem.java` / `Loader_Recipes_Ores.java` 可核对反直觉名称背后的真实反应角色（如 `SaltedWater` 与 `SaltWater` 逐行成对的钾碱/氯碱电解线，或基岩粉离心/磁选产物分工）。
 - `CHANGELOG.md` 记录材料的新增、改名、移除和配方变化。
 - `LanguageHandler.java` 决定语言键如何生成；游戏根目录的 `GregTech.lang` 是运行时/Forge 配置产物，不是仓库里的静态文件。
+- `GregTech6CE/GregTech6` 的 `docs/decisions/parity/material-removal.md` 与 `core/src/main/java/gregtech/content/material/catalog/` 记录高版本停注材料、化学式与语言键落点，用于校验 `targets.gt6ce` 与双端键对账（只作收录证据，不作外部首创出处）。
 - GitHub Issues/Commits 可查材料为什么改名、某个名字是谁加的。
 
 ## 注意事项

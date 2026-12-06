@@ -1,60 +1,54 @@
-# 材料出处索引
+# 材料知识库（人工入口）
 
-> 本目录按材料名称的主出处归类，数据来自 `packages/legacy/workplace` 的 `gt.material.*` 语料、GT6CE 生成数据、gregtech6_w 的 `MT.java` 与 GT6 官方仓库。最后更新日期：2026-10-31 10:52。
+本目录只保留这一份人工说明。阶段一材料词条与派生配置的**单一事实源**在 `knowledge/`，不再入库任何手工维护或派生的 Markdown 大表；需要表格阅读视图时，可用 `kb render-md` 按需导出至 `packages/node/dist/materials/`（不纳入 Git 跟踪）。
 
-## 分类
+## 数据文件
 
-| 文件 | 内容 | 材料组数 |
-| --- | --- | ---: |
-| [real-world.md](real-world.md) | 现实材料 | 588 |
-| [gt6.md](gt6.md) | GT6 自创材料 | 59 |
-| [mods.md](mods.md) | 其他 Minecraft mod 材料 | 285 |
-| [fiction.md](fiction.md) | 外部作品与神话材料 | 42 |
-| [unknown.md](unknown.md) | 未确定出处的材料 | 17 |
+| 文件 | 内容 |
+| --- | --- |
+| `knowledge/materials.jsonl` | 材料记录，每行一条按 `id` 字典序稳定排列；记录准入锁、语言键、完整英中规范名、化学符号、类别、形态、组成、出处、形态变体与 GT6/GT6CE 落点 |
+| `knowledge/material-derivations.json` | 规则派生材料族（反物质镜像、系统命名元素、任意占位、试剂 Y 系列、带质量数的同位素）、内部占位与彩蛋键，以及阶段一冻结的修饰词/等级词清单（`deferredModifiers`） |
 
-## 判定规则
+对应的机器可读契约在 `knowledge/schemas/`：
 
-- 主出处按**名称首创**判定：现实已有的名称归现实，某个 mod 首创归该 mod，外部文学/影视/游戏首创归该作品，GT6 自创归 GT6，无法判定归 unknown。
-- 一个材料只放一个主出处；其他来源写在“出处”列的 `also_in`。
-- 现实材料按木头/岩层/矿物/宝石/化合物/合金/其他分节，mods 按 mod 分节，fiction 按作品分节，gt6 按类别分节。
-- 英文名来自 legacy `en/GregTech.lang`，中文名来自 `zh/GregTech.lang`。中文仍是英文的标为“未译”，括号内为 GT6CE 或外部信源的参考译名，不改动词料。
-- 组成优先使用 GT6CE `MaterialCompositionData`、材料定义中的化学式、gregtech6_w `MT.java` 的 `setMcfg`/`uumMcfg`，没有证据写“未知”。
-- 形态来自 GT6CE `MaterialForms` 的 flags，多种状态并列，例如“固态/液态”。
-- 证据等级：信源（代码/官方/百科明确写出）、推断（多条证据推出）、未知。表格中的“信源”链接指向主要外部证据；本地代码数据不附外链。
-- 表格列：英文名、中文名、组成、形态、出处、证据等级、语言键、备注。备注包含 also_in、译名建议、数据异常和待核对项；它是探索记录，不是项目现行译名。
+- `material.schema.json`：`MaterialRecord`
+- `material-derivations.schema.json`：`MaterialDerivationsConfig`
 
-## 排除规则
+## 字段要点
 
-以下类别不进入本目录：
+- `id`：由 GT6 权威语言键（`gt.material.*` 优先，无则取 GT6CE 键）小写派生；同键分拆或异态变体附限定后缀（如 `moon-rock`、`hydrochloricacid-gas`、`oxygen-liquid`、`helium-plasma`、`nitrogen-plasma`）。
+- `admission`：必填静态准入溯源锁，取值为 `rule:consensus`、`rule:consensus-alias`、`rule:wood-trim`、`rule:dye-mojang`、`rule:orthographic-merge`、`manual:#61`、`manual:#62`、`manual:#63`、`manual:#64`；标为 `manual:*` 的词条禁止被后续批量脚本静默覆写。
+- `keys.{gt6,gt6ce,gt6w}`：逐条列出完整语言键，不得使用 `<br>` 或空白拼接。
+- `en.canonical` / `zh.canonical`：直接存储完整规范名，不拆分后缀字段；`zh.canonical` 不得含顿号 `、` 或占位元信息，全大写专有缩写（如 `TNT`）允许与英文一致。
+- `symbol`：可选结构化源码化学符号 `{ gt6?, gt6ce? }`，下标均使用真实 Unicode 下标字符（如 `UF₆`）。
+- `composition`：可选结构化非占位组成 `{ formula, source, gt6?, note? }`；木材统一近似式、砖类陶瓷占位与未知空值省略整体字段。
+- `zh.legacy[]`：带单值 `source` 与 `status`（`legacy` / `rejected` / `proposed`）的历史或候选译名数组。
+- `variantOf` / `seeAlso` / `allowSameZhReason`：同一物质的不同物理形态（如液态盐酸与气态氯化氢、氧气与液氧、氦气与氦等离子体）拆为独立记录并通过 `variantOf` 指向主材料；多义词消歧与同族关联用 `seeAlso` 互指；允许共用同一中文规范名时必须在各方填写 `allowSameZhReason`。
+- `origin`：`kind` 取 `real-world`/`minecraft`/`mod`/`fiction`/`gt6`/`unknown`，`evidence` 取 `verified`/`inferred`/`unknown`，`urls` 仅放外部首创信源，禁止引用 `MT.java` 或主仓根地址。
+- `targets`：`numericId`（多词条分拆或 `variantOf` 派生时仅主 `OreDictMaterial` 填写；粒子表 `AM.java` 注册项如 `positron` 亦可填写其权威数值 ID）、`modTag`、`mtRef`（指向原版 `MT.java` 或反物质/粒子表 `AM.java` 的精确行号链接；`variantOf` 异态变体与 `dye-*` 染料词条指向对应母材料/基色定义行）与 `gt6ce` 收录状态（`active`/`removed`/`renamed`/`legacy-only`）。
 
-- 反物质变体（Anti*）
-- GT6 自创/系统命名元素
-- 现实元素/同位素
-- 抽象/任意条目
-- 食物/饮品
-- 颜色
-- 抽象/加工/杂物条目
-- 粉末/食物类材料
-- 水变体（只保留 Water/Brine）
-- 简单流体/环境物质
-- 蜜蜂相关
-- 抽象/机器等级条目
-- 处理形态
+## 操作闭环
 
-具体岩层+矿物组合物品、机器名、材料制品、矿石物品等不在 `gt.material.*` 命名空间，按命名空间天然排除。
+```bash
+# 门禁：schema、键冲突、反循环出处、残缺链接、未还原转义、中文撞车、悬空引用与派生正则
+(cd packages/node && npm run kb:validate)
+
+# 双端对账：materials.jsonl + material-derivations.json 100% 覆盖 GT6（2,227 键）与 GT6CE（1,666 键）
+(cd packages/node && npm run kb:reconcile -- --gt6ce ../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json)
+
+# 检索：按 id / 英文 / 中文 / 化学符号 / 语言键查材料全貌
+(cd packages/node && npm run kb:query -- 三元金属)
+
+# 按需导出阅读视图（仅写入 packages/node/dist/materials/，总览为 index.md，不入库）
+(cd packages/node && npm run kb:render-md)
+```
+
+`kb reconcile` 在 `unaccounted > 0` 或 `duplicatedKeys > 0` 时返回退出码 `1`。
 
 ## 数据来源
 
-- `packages/legacy/workplace/en/GregTech.lang`、`zh/GregTech.lang`：材料键与英中名称。
-- `packages/legacy/workplace/config.yml`、`packages/node/project.jsonc`：分组与词表提示。
-- `GregTech6CE-New/core/src/main/java/gregtech/content/`：`MaterialForms`、`MaterialCompositionData`、`MaterialModTags`、`ModReferences` 与生成的材质目录。
-- `gregtech6_w/src/main/java/gregapi/data/MT.java`：官方派生材料定义、别名和 mod 标签。
-- [GT6 官方 MT.java](https://github.com/GregTech6/gregtech6/blob/master/src/main/java/gregapi/data/MT.java)、[CHANGELOG.md](https://github.com/GregTech6/gregtech6/blob/master/CHANGELOG.md)。
-- 外部信源：Wikipedia、GTNH 中文/英文 Wiki、MC百科、FTB Wiki、Fandom、huijiwiki、术语在线及各 mod/作品 Wiki；详见技能 `.agents/skills/wtf-material/sources/`。
-
-## 说明
-
-- 本目录是翻译辅助资料，不是 GT6 官方文档。材料是否属于某个 mod/作品，以代码、官方 changelog 和外部信源为准。
-- 本目录不记录键数统计，材料条目以各文件表格为准。
-- 旧语料/CE 数据可能存在别名、拼写变体和未译项。已尽量合并别名，但仍以“语言键”列保留原始键，便于回溯。
-- 组成和形态缺失时写“未知”，没有用猜测填充。
+- `packages/legacy/workplace/en/GregTech.lang`、`fixtures/legacy-golden/zh/GregTech.lang`：GT6 材料键与英中语料。
+- `GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json`、`zh_cn.json` 及材料目录源码：GT6CE 材料键、短符号键与组成。
+- `GregTech6CE/docs/decisions/parity/material-removal.md`：GT6CE 停注材料与数值 ID。
+- `_reference/GregTech6-Original/src/main/java/gregapi/data/MT.java`：原版 GT6 材料定义、化学配比、别名与精确行号。
+- 外部信源：Wikipedia、GTNH 百科与汉化仓、MC百科、FTB Wiki、Fandom、huijiwiki、术语在线及各源模组仓库；详见 `.agents/skills/wtf-material/sources/`。
