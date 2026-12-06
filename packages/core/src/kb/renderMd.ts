@@ -144,6 +144,11 @@ function keysCell(keys: { gt6?: string[]; gt6ce?: string[]; gt6w?: string[] } | 
   return all.length === 0 ? '—' : all.map((key) => `\`${key}\``).join(' ');
 }
 
+function mtRefLabel(mtRef: string): string {
+  const matched = /([^/#]+)#L\d+$/.exec(mtRef);
+  return matched?.[1] ?? 'MT.java';
+}
+
 function materialNotesCell(record: MaterialRecord): string {
   const parts: string[] = [];
   parts.push(`准入：${record.admission}`);
@@ -153,7 +158,7 @@ function materialNotesCell(record: MaterialRecord): string {
   if (record.allowSameZhReason) parts.push(`同中文名登记：${record.allowSameZhReason}`);
   if (record.targets.numericId !== undefined) parts.push(`数值 ID：${record.targets.numericId}`);
   parts.push(PARITY_TITLES[record.targets.gt6ce]);
-  if (record.targets.mtRef) parts.push(`GT6 收录：[MT.java](${record.targets.mtRef})`);
+  if (record.targets.mtRef) parts.push(`GT6 收录：[${mtRefLabel(record.targets.mtRef)}](${record.targets.mtRef})`);
   if (record.targets.modTag) parts.push(`mod 标签：${record.targets.modTag}`);
   return joinCell(parts);
 }

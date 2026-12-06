@@ -581,6 +581,39 @@ describe('kb render-md', () => {
     expect(docs['index.md']).toContain('| 元素 | 1 |');
   });
 
+  it('从 targets.mtRef 动态提取源码文件名锚点，无法匹配时回退 MT.java', () => {
+    const amKb = knowledgeBase([
+      material({
+        id: 'positron',
+        en: { canonical: 'Positron' },
+        zh: { canonical: '正电子' },
+        category: 'particle',
+        targets: {
+          gt6ce: 'active',
+          mtRef:
+            'https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/AM.java#L61',
+        },
+      }),
+      material({
+        id: 'fallback-ref',
+        en: { canonical: 'Fallback Ref' },
+        zh: { canonical: '回退引用' },
+        targets: {
+          gt6ce: 'legacy-only',
+          mtRef: 'https://example.org/no-line-anchor',
+        },
+      }),
+    ]);
+    const docs = renderMaterialsMarkdown(amKb);
+    expect(docs['materials.md']).toContain(
+      '[AM.java](https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/AM.java#L61)',
+    );
+    expect(docs['materials.md']).not.toContain(
+      '[MT.java](https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/AM.java#L61)',
+    );
+    expect(docs['materials.md']).toContain('[MT.java](https://example.org/no-line-anchor)');
+  });
+
   it('Unicode 风险检测可识别非 BMP、BMP 新增汉字区与扩展 A', () => {
     expect(detectUnicodeRisks('铁').length).toBe(0);
     expect(detectUnicodeRisks('鿬')[0]?.level).toBe('high');
