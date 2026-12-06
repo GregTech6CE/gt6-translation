@@ -21,15 +21,15 @@
   - https://github.com/LonelySteve/GregTech6-Translation-Lang
   - https://github.com/Lucelarius/Translation-GregTech-6-1.7.10
 - 本工作区的移植版：
-  - `../GregTech6CE-New/core/src/main/resources/assets/gt6ce/lang/zh_cn.json`
-  - `../gregtech6_w/src/main/resources/assets/gregtech6/lang/zh_cn.json`
+  - `../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/zh_cn.json`
+  - `../_reference/gregtech6_w/src/main/resources/assets/gregtech6/lang/zh_cn.json`
 
 ## 涵盖内容
 
 - 同名词在不同 mod/整合包里的中文译名。
 - 英文键 → 中文值的对照，可判断某个材料是否被某个 mod 使用。
 - GTNH 的 `zh_CN.lang` 覆盖大量 GT5U 材料，是“高版本材料中文名”的主要参考。
-- 源模组自身 GitHub 仓库内的 `assets/<modid>/lang/zh_CN.lang`（或 `zh_cn.json`）与 `OreDictionary.registerOre(...)` 注册代码，可同时锁定 `MT.UNUSED` 静默材料的真实出处与源模组自带官中（如 `wasliebob/FE2-1.7`、`HbmMods/Hbm-s-Nuclear-Tech-GIT`、`erogenousbeef/BigReactors`、`TeamMetallurgy/Metallurgy4`、`DivineRPG/DivineRPG`、`Chisel-2/Chisel-2`）；单个模组仓库直接作为材料条目的证据 URL 引用，不逐仓重复建表。
+- 源模组自身 GitHub 仓库内的 `assets/<modid>/lang/zh_CN.lang`（或 `zh_cn.json` / `zh_cn.json5`）与 `OreDictionary.registerOre(...)` 注册代码，可同时锁定 `MT.UNUSED` 静默材料的真实出处与源模组自带官中（如 `wasliebob/FE2-1.7`、`HbmMods/Hbm-s-Nuclear-Tech-GIT`、`erogenousbeef/BigReactors`、`TeamMetallurgy/Metallurgy4`、`Davoleo/Metallurgy-4-Reforged`、`DivineRPG/DivineRPG`、`Chisel-2/Chisel-2`、`Noaaan/MythicMetals`、`SlimeKnights/TinkersConstruct`）；单个模组仓库直接作为材料条目的证据 URL 引用，不逐仓重复建表。
 
 ## 注意事项
 
