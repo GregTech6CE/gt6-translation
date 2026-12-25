@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { validateKnowledgeBase, type MaterialDerivationsConfig, type MaterialRecord } from '@gt6tg/core';
@@ -101,6 +101,30 @@ describe('kb cli reconcile --gt6ce 路径解析', () => {
 
       writeFileSync(langFile, JSON.stringify({ 'material.gt6ce.nonexistent_test_ore': 'Nonexistent' }), 'utf8');
       assert.equal(await runKb(['reconcile', '--gt6ce', relFromCwd]), 1);
+
+      if (existsSync(join(repoRoot, 'knowledge/glossary.jsonl'))) {
+        writeFileSync(
+          langFile,
+          JSON.stringify({
+            'material.gt6ce.proustite': 'Proustite',
+            'oredict.prefix.ingot': 'Ingot',
+            'block.gt6ce.ore_hosted': '%1$s %2$s',
+            'tooltip.gt6ce.pipe.stepsize': 'Routing Step Size: %s',
+          }),
+          'utf8',
+        );
+        assert.equal(await runKb(['reconcile', '--gt6ce', relFromCwd]), 0);
+
+        writeFileSync(
+          langFile,
+          JSON.stringify({
+            'material.gt6ce.proustite': 'Proustite',
+            'item.gt6ce.nonexistent_glossary_template': '%s Nonexistent Template',
+          }),
+          'utf8',
+        );
+        assert.equal(await runKb(['reconcile', '--gt6ce', relFromCwd]), 1);
+      }
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }

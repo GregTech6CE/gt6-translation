@@ -5,8 +5,14 @@
  * 证据不足不再逐条警告，只在 `stats.evidence` 里统计分布。
  */
 import type { ZodType } from 'zod';
-import { glossaryRecordSchema, materialDerivationsSchema, materialRecordSchema } from './schema.ts';
+import {
+  glossaryDerivationsSchema,
+  glossaryRecordSchema,
+  materialDerivationsSchema,
+  materialRecordSchema,
+} from './schema.ts';
 import type {
+  GlossaryDerivationsConfig,
   GlossaryRecord,
   LocalizedZh,
   MaterialDerivationsConfig,
@@ -30,6 +36,9 @@ const ALLOWED_UPPERCASE_ACRONYM = /^[A-Z0-9][A-Z0-9-]*$/;
 
 /** 未还原的 `\uXXXX` Unicode 转义字面量。 */
 const LITERAL_UNICODE_ESCAPE = /\\u[0-9a-fA-F]{4}/;
+
+/** 尾字消重后缀不得含空白、模板花括号或顿号。 */
+const ILLEGAL_DEDUP_SUFFIX_PATTERN = /[\s{}、]/;
 
 /** 禁止作为外部首创信源的 GT6 / GT6CE 主仓根地址。 */
 const REPO_ROOT_URL_PATTERN = /^https?:\/\/github\.com\/(?:GregTech6\/gregtech6|GregTech6CE\/GregTech6)\/?$/i;
@@ -396,6 +405,140 @@ function checkMaterials(materials: readonly MaterialRecord[], issues: Validation
   }
 }
 
+function checkGlossary(glossary: readonly GlossaryRecord[], issues: ValidationIssue[]): void {
+  for (let index = 0; index < glossary.length; index++) {
+    const record = glossary[index]!;
+    if (index > 0) {
+      const previous = glossary[index - 1]!;
+      if (previous.id > record.id) {
+        issues.push(
+          issue(
+            'id.unsorted',
+            'error',
+            `glossary.jsonl 未按 ASCII 字典序排列：${record.id} 位于 ${previous.id} 之后`,
+            record.id,
+          ),
+        );
+      }
+    }
+
+    const escapeHits: string[] = [];
+    collectLiteralEscapes(record, '', escapeHits);
+    for (const hit of escapeHits) {
+      issues.push(issue('unicode.literal-escape', 'error', `术语记录含未还原 Unicode 转义字面量：${hit}`, record.id));
+    }
+
+    if (record.opRef && hasUnbalancedParens(record.opRef)) {
+      issues.push(issue('url.unbalanced-parens', 'error', `opRef 存在残缺括号链接：${record.opRef}`, record.id));
+    }
+
+    if (record.zh.canonical === record.en.canonical && !ALLOWED_UPPERCASE_ACRONYM.test(record.zh.canonical)) {
+      issues.push(issue('zh.untranslated', 'warning', `术语中文名仍是英文：${record.zh.canonical}`, record.id));
+    }
+
+    if (record.pattern) {
+      if (FORBIDDEN_ZH_PATTERN.test(record.pattern.zh)) {
+        issues.push(
+          issue('zh.forbidden-separator', 'error', `术语模板 pattern.zh 含顿号：${record.pattern.zh}`, record.id),
+        );
+      }
+      if (PLACEHOLDER_ZH_PATTERN.test(record.pattern.zh)) {
+        issues.push(
+          issue(
+            'zh.placeholder-meta',
+            'error',
+            `术语模板 pattern.zh 含占位/元信息文本：${record.pattern.zh}`,
+            record.id,
+          ),
+        );
+      }
+    }
+
+    for (const suffix of record.dedupSuffix ?? []) {
+      if (suffix.trim() === '' || ILLEGAL_DEDUP_SUFFIX_PATTERN.test(suffix)) {
+        issues.push(
+          issue(
+            'glossary.invalid-dedup-suffix',
+            'error',
+            `dedupSuffix 含空白、花括号或顿号：${JSON.stringify(suffix)}`,
+            record.id,
+          ),
+        );
+      }
+    }
+  }
+}
+
+function checkGlossaryDerivations(
+  config: GlossaryDerivationsConfig | undefined,
+  issues: ValidationIssue[],
+): Map<string, string> {
+  const owner = new Map<string, string>();
+  if (config === undefined) return owner;
+
+  const escapeHits: string[] = [];
+  collectLiteralEscapes(config, '', escapeHits);
+  for (const hit of escapeHits) {
+    issues.push(
+      issue('unicode.literal-escape', 'error', `glossary-derivations.json 含未还原 Unicode 转义字面量：${hit}`),
+    );
+  }
+
+  const registerKey = (key: string, label: string): void => {
+    if (ILLEGAL_KEY_PATTERN.test(key)) {
+      issues.push(issue('key.illegal', 'error', `glossary-derivations 键含 <br> 或空白：${JSON.stringify(key)}`, key));
+    }
+    const previous = owner.get(key);
+    if (previous !== undefined) {
+      issues.push(
+        issue(
+          'glossary-derivation.duplicate-key',
+          'error',
+          `glossary-derivations 键 ${key} 同时登记在 ${previous} 与 ${label}`,
+          key,
+        ),
+      );
+    } else {
+      owner.set(key, label);
+    }
+  };
+
+  for (const entry of config.excludedPrefixes) {
+    registerKey(entry.key, `excludedPrefixes:${entry.category}`);
+    if (entry.opRef && hasUnbalancedParens(entry.opRef)) {
+      issues.push(
+        issue('url.unbalanced-parens', 'error', `excludedPrefixes opRef 存在残缺括号链接：${entry.opRef}`, entry.key),
+      );
+    }
+  }
+
+  for (const entry of config.multiArgTemplates) {
+    registerKey(entry.key, 'multiArgTemplates');
+    if (FORBIDDEN_ZH_PATTERN.test(entry.zh)) {
+      issues.push(issue('zh.forbidden-separator', 'error', `multiArgTemplates 中文模板含顿号：${entry.zh}`, entry.key));
+    }
+    if (PLACEHOLDER_ZH_PATTERN.test(entry.zh)) {
+      issues.push(
+        issue('zh.placeholder-meta', 'error', `multiArgTemplates 中文模板含占位/元信息文本：${entry.zh}`, entry.key),
+      );
+    }
+  }
+
+  config.excludedTemplates.forEach((group, idx) => {
+    for (const key of group.keys) {
+      registerKey(key, `excludedTemplates[${idx}]`);
+    }
+  });
+
+  config.excludedTagParts.forEach((group, idx) => {
+    for (const key of group.keys) {
+      registerKey(key, `excludedTagParts[${idx}]`);
+    }
+  });
+
+  return owner;
+}
+
 function checkSeeAlsoReferences(
   materials: readonly MaterialRecord[],
   glossary: readonly GlossaryRecord[],
@@ -479,32 +622,38 @@ function sortIssues(issues: ValidationIssue[]): ValidationIssue[] {
 }
 
 /**
- * 校验材料知识库。
+ * 校验材料与规则术语知识库。
  *
- * 强制拦截：schema 非法、id/键重复（含跨表与冻结修饰词/占位键冲突）、键含 `<br>` 或空白、
- * `origin.urls` 引用 MT.java 或主仓根地址、残缺括号链接、未还原 Unicode 转义字面量、
- * 未登记的中文撞车、规范译名含顿号或占位元信息、悬空 `variantOf` / `seeAlso`、派生族正则不可编译。
+ * 强制拦截：schema 非法、id/键重复（含跨材料/术语/派生/排除四表冲突）、glossary.jsonl 非 ASCII 序、
+ * 键含 `<br>` 或空白、`origin.urls` 引用 MT.java 或主仓根地址、残缺括号链接、未还原 Unicode 转义字面量、
+ * 未登记的中文撞车、规范译名或模板含顿号/占位元信息、非法 `dedupSuffix`、悬空 `variantOf` / `seeAlso`、派生族正则不可编译。
  */
 export function validateKnowledgeBase(
   materials: readonly MaterialRecord[],
   derivations: MaterialDerivationsConfig,
   glossary: readonly GlossaryRecord[] = [],
+  glossaryDerivations?: GlossaryDerivationsConfig,
 ): ValidationReport {
   const issues: ValidationIssue[] = [];
   checkSchema(materials, materialRecordSchema, 'materials', issues);
   checkSchema(glossary, glossaryRecordSchema, 'glossary', issues);
   checkSchema([derivations], materialDerivationsSchema, 'derivations', issues);
+  if (glossaryDerivations !== undefined) {
+    checkSchema([glossaryDerivations], glossaryDerivationsSchema, 'glossary-derivations', issues);
+  }
   checkIds(materials, 'materials', issues);
   checkIds(glossary, 'glossary', issues);
   const materialKeys = checkKeys(materials, 'materials', issues);
   const glossaryKeys = checkKeys(glossary, 'glossary', issues);
   const { placeholderOwner, deferredModifierOwner } = checkDerivations(derivations, issues);
+  const glossaryDerivationOwner = checkGlossaryDerivations(glossaryDerivations, issues);
   checkCrossTableKeys(
     [
       { label: '材料', owner: materialKeys.owner },
       { label: '术语', owner: glossaryKeys.owner },
       { label: '冻结修饰词', owner: deferredModifierOwner },
       { label: '内部占位键', owner: placeholderOwner },
+      { label: '术语排除/多参配置', owner: glossaryDerivationOwner },
     ],
     issues,
   );
@@ -514,6 +663,7 @@ export function validateKnowledgeBase(
   checkLegacyTerms(materials, 'materials', issues);
   checkLegacyTerms(glossary, 'glossary', issues);
   checkMaterials(materials, issues);
+  checkGlossary(glossary, issues);
   checkSeeAlsoReferences(materials, glossary, issues);
 
   const evidence = { verified: 0, inferred: 0, unknown: 0 };
@@ -527,6 +677,7 @@ export function validateKnowledgeBase(
     deferredModifiers: (derivations.deferredModifiers ?? []).reduce((total, entry) => total + entry.keys.length, 0),
     materialKeys: materialKeys.total,
     glossaryKeys: glossaryKeys.total,
+    glossaryExcludedKeys: glossaryDerivationOwner.size,
     evidence,
   };
   const sorted = sortIssues(issues);

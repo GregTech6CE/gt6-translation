@@ -2,17 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   collectKeyOwners,
   detectUnicodeRisks,
+  extractGt6GlossaryTargetKeys,
+  extractGt6ceGlossaryTargetKeys,
   formatComposition,
   formatSymbol,
+  glossaryDerivationsSchema,
   glossaryRecordSchema,
   materialDerivationsSchema,
   materialRecordSchema,
   parseJsonl,
   parseKnowledgeBase,
   queryKnowledgeBase,
+  reconcileGlossaryKeys,
   reconcileMaterialKeys,
   renderMaterialsMarkdown,
   validateKnowledgeBase,
+  type GlossaryDerivationsConfig,
   type GlossaryRecord,
   type KnowledgeBase,
   type MaterialDerivationsConfig,
@@ -37,6 +42,7 @@ function material(overrides: Partial<MaterialRecord> & Pick<MaterialRecord, 'id'
 function glossary(overrides: Partial<GlossaryRecord> & Pick<GlossaryRecord, 'id'>): GlossaryRecord {
   const base: GlossaryRecord = {
     id: overrides.id,
+    admission: 'rule:prefix-consensus',
     domain: 'prefix',
     en: { canonical: overrides.id },
     zh: { canonical: '术语' },
@@ -45,13 +51,23 @@ function glossary(overrides: Partial<GlossaryRecord> & Pick<GlossaryRecord, 'id'
 }
 
 const emptyDerivations: MaterialDerivationsConfig = { version: 1, families: [], internalPlaceholders: [] };
+const emptyGlossaryDerivations: GlossaryDerivationsConfig = {
+  version: 1,
+  excludedPrefixes: [],
+  multiArgTemplates: [],
+  excludedTemplates: [],
+  excludedTagParts: [],
+};
 
 function knowledgeBase(
   materials: MaterialRecord[],
   glossaryRecords: GlossaryRecord[] = [],
   derivations: MaterialDerivationsConfig = emptyDerivations,
+  glossaryDerivations?: GlossaryDerivationsConfig,
 ): KnowledgeBase {
-  return { materials, glossary: glossaryRecords, derivations };
+  return glossaryDerivations === undefined
+    ? { materials, glossary: glossaryRecords, derivations }
+    : { materials, glossary: glossaryRecords, derivations, glossaryDerivations };
 }
 
 describe('kb schema', () => {
@@ -160,6 +176,58 @@ describe('kb schema', () => {
         .success,
     ).toBe(false);
   });
+
+  it('阶段二术语与术语派生配置 schema 校验 pattern / dedupSuffix / opRef 与四类排除桶', () => {
+    const richTerm = glossary({
+      id: 'prefix-ore-small',
+      admission: 'manual:#66',
+      domain: 'prefix',
+      keys: { gt6: ['oredict.prefix.oreSmall'], gt6ce: ['block.gt6ce.ore_small'] },
+      en: { canonical: 'Small Ore' },
+      zh: { canonical: '贫瘠矿石' },
+      pattern: { en: 'Small {mat} Ore', zh: '贫瘠{mat}矿石' },
+      dedupSuffix: ['矿'],
+      opRef:
+        'https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L100',
+    });
+    expect(glossaryRecordSchema.safeParse(richTerm).success).toBe(true);
+    expect(glossaryRecordSchema.safeParse({ ...richTerm, pattern: { zh: '贫瘠{mat}矿石' } }).success).toBe(true);
+    expect(glossaryRecordSchema.safeParse({ ...richTerm, admission: 'manual:#99' }).success).toBe(false);
+    expect(glossaryRecordSchema.safeParse({ ...richTerm, dedupSuffix: [] }).success).toBe(false);
+    expect(glossaryRecordSchema.safeParse({ ...richTerm, dedupSuffix: ['矿', '矿'] }).success).toBe(false);
+    expect(glossaryRecordSchema.safeParse({ ...richTerm, opRef: 'OP.java#L100' }).success).toBe(false);
+
+    const glossaryDerivations: GlossaryDerivationsConfig = {
+      version: 1,
+      excludedPrefixes: [
+        {
+          key: 'oredict.prefix.oreDense',
+          category: 'external-compat',
+          reason: '零实例外部兼容前缀',
+          opRef: 'https://example.org/OP.java#L200',
+        },
+      ],
+      multiArgTemplates: [
+        { key: 'block.gt6ce.ore_hosted', en: '%1$s %2$s', zh: '%1$s%2$s', reason: '双参数宿主矿石模板' },
+      ],
+      excludedTemplates: [{ keys: ['item.gt6ce.electric_tool.empty'], reason: '电动工具包装模板' }],
+      excludedTagParts: [{ keys: ['gt6ce.tag.part.aggregate'], reason: '非线缆/管道部件标签' }],
+    };
+    expect(glossaryDerivationsSchema.safeParse(glossaryDerivations).success).toBe(true);
+    expect(glossaryDerivationsSchema.safeParse({ ...glossaryDerivations, version: 2 }).success).toBe(false);
+    expect(
+      glossaryDerivationsSchema.safeParse({
+        ...glossaryDerivations,
+        excludedPrefixes: [{ key: 'oredict.prefix.foo', category: 'unknown', reason: '非法分类' }],
+      }).success,
+    ).toBe(false);
+    expect(
+      glossaryDerivationsSchema.safeParse({
+        ...glossaryDerivations,
+        excludedTemplates: [{ keys: [], reason: '空列表' }],
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe('kb loader', () => {
@@ -189,6 +257,27 @@ describe('kb loader', () => {
     });
     expect(parsed.knowledgeBase).toBeUndefined();
     expect(parsed.issues.length).toBeGreaterThan(0);
+
+    const badGlossaryDeriv = parseKnowledgeBase({
+      materials: `${JSON.stringify(material({ id: 'iron' }))}\n`,
+      derivations: JSON.stringify(emptyDerivations),
+      glossary: `${JSON.stringify(glossary({ id: 'prefix-ingot' }))}\n`,
+      glossaryDerivations: '{"version": 2}',
+    });
+    expect(badGlossaryDeriv.knowledgeBase).toBeUndefined();
+    expect(badGlossaryDeriv.issues.some((issue) => issue.source === 'glossary-derivations.json')).toBe(true);
+  });
+
+  it('阶段二同时解析 glossary 与 glossaryDerivations', () => {
+    const parsed = parseKnowledgeBase({
+      materials: `${JSON.stringify(material({ id: 'iron' }))}\n`,
+      derivations: JSON.stringify(emptyDerivations),
+      glossary: `${JSON.stringify(glossary({ id: 'prefix-ingot' }))}\n`,
+      glossaryDerivations: JSON.stringify(emptyGlossaryDerivations),
+    });
+    expect(parsed.issues).toHaveLength(0);
+    expect(parsed.knowledgeBase?.glossary).toHaveLength(1);
+    expect(parsed.knowledgeBase?.glossaryDerivations).toEqual(emptyGlossaryDerivations);
   });
 });
 
@@ -396,6 +485,79 @@ describe('kb validate', () => {
     expect(report.errors.map((entry) => entry.code)).toContain('composition.unknown');
     expect(report.warnings.map((entry) => entry.code)).toContain('notes.also-in');
   });
+
+  it('阶段二术语校验：干净配置零 warning；拦截乱序 id、非法 dedupSuffix、非法 pattern 与跨表键冲突', () => {
+    const cleanGlossary = [
+      glossary({
+        id: 'modifier-dark',
+        admission: 'rule:modifier-consensus',
+        domain: 'affix',
+        keys: { gt6: ['gt.material.Dark'], gt6ce: ['material.gt6ce.dark'] },
+        en: { canonical: 'Dark' },
+        zh: { canonical: '暗色' },
+        pattern: { zh: '暗色{mat}' },
+      }),
+      glossary({
+        id: 'prefix-ore-small',
+        admission: 'manual:#66',
+        domain: 'prefix',
+        keys: { gt6: ['oredict.prefix.oreSmall'], gt6ce: ['block.gt6ce.ore_small'] },
+        en: { canonical: 'Small Ore' },
+        zh: { canonical: '贫瘠矿石' },
+        pattern: { en: 'Small {mat} Ore', zh: '贫瘠{mat}矿石' },
+        dedupSuffix: ['矿'],
+      }),
+    ];
+    const cleanGlossaryDeriv: GlossaryDerivationsConfig = {
+      version: 1,
+      excludedPrefixes: [{ key: 'oredict.prefix.oreDense', category: 'external-compat', reason: '外部兼容' }],
+      multiArgTemplates: [{ key: 'block.gt6ce.ore_hosted', en: '%1$s %2$s', zh: '%1$s%2$s', reason: '宿主矿石' }],
+      excludedTemplates: [{ keys: ['item.gt6ce.electric_tool.empty'], reason: '电动工具' }],
+      excludedTagParts: [{ keys: ['gt6ce.tag.part.aggregate'], reason: '非线缆/管道标签' }],
+    };
+
+    const okReport = validateKnowledgeBase([], emptyDerivations, cleanGlossary, cleanGlossaryDeriv);
+    expect(okReport.ok).toBe(true);
+    expect(okReport.errors).toHaveLength(0);
+    expect(okReport.warnings).toHaveLength(0);
+    expect(okReport.stats.glossary).toBe(2);
+    expect(okReport.stats.glossaryKeys).toBe(4);
+    expect(okReport.stats.glossaryExcludedKeys).toBe(4);
+
+    const badReport = validateKnowledgeBase(
+      [material({ id: 'iron', zh: { canonical: '铁' }, keys: { gt6: ['gt.material.Iron'] } })],
+      emptyDerivations,
+      [
+        glossary({
+          id: 'prefix-z',
+          zh: { canonical: '后排' },
+          pattern: { zh: '甲、乙{mat}' },
+          dedupSuffix: ['{mat}'],
+          opRef: 'https://example.org/OP.java_(broken#L1',
+        }),
+        glossary({
+          id: 'prefix-a',
+          zh: { canonical: '前排' },
+          keys: { gt6: ['oredict.prefix.oreDense'] },
+        }),
+      ],
+      {
+        version: 1,
+        excludedPrefixes: [{ key: 'oredict.prefix.oreDense', category: 'external-compat', reason: '冲突' }],
+        multiArgTemplates: [{ key: 'block.gt6ce.stone', en: '%s %s', zh: '石、块', reason: '非法顿号' }],
+        excludedTemplates: [{ keys: ['oredict.prefix.oreDense'], reason: '内部重复' }],
+        excludedTagParts: [],
+      },
+    );
+    expect(badReport.ok).toBe(false);
+    const codes = badReport.errors.map((entry) => entry.code);
+    expect(codes).toContain('id.unsorted');
+    expect(codes).toContain('glossary.invalid-dedup-suffix');
+    expect(codes).toContain('zh.forbidden-separator');
+    expect(codes).toContain('url.unbalanced-parens');
+    expect(codes).toContain('glossary-derivation.duplicate-key');
+    expect(codes).toContain('key.duplicate');
+  });
 });
 
 describe('kb reconcile', () => {
@@ -465,6 +627,101 @@ describe('kb reconcile', () => {
     expect(report.duplicatedKeys).toEqual([]);
     expect(collectKeyOwners(terms, 'glossary').get('oredict.prefix.billet')).toEqual(['glossary:prefix-billet']);
   });
+
+  it('术语域目标键抽取正确区分 GT6/GT6CE 范围并覆盖 %1$s / tag.form / #11', () => {
+    expect(
+      extractGt6GlossaryTargetKeys([
+        'S:oredict.prefix.ingot',
+        'S:gt.lang.pipe.stats.stepsize',
+        'S:gt.material.Iron',
+        'S:gt.lang.other',
+      ]),
+    ).toEqual(['oredict.prefix.ingot', 'gt.lang.pipe.stats.stepsize']);
+
+    expect(
+      extractGt6ceGlossaryTargetKeys({
+        'oredict.prefix.ingot': 'Ingot',
+        'item.gt6ce.ingot': '%s Ingot',
+        'item.gt6ce.colored_panel': '%1$s %2$s',
+        'item.gt6ce.static_item': 'Static Item',
+        'block.gt6ce.ore_hosted': '%1$s %2$s',
+        'block.gt6ce.static_block': 'Static Block',
+        'gt6ce.tag.part.wire_01': '1x Wire',
+        'gt6ce.tag.form.storage_blocks': 'Storage Block of %s',
+        'tooltip.gt6ce.pipe.stepsize': 'Routing Step Size: %s',
+        'material.gt6ce.iron': 'Iron',
+      }),
+    ).toEqual([
+      'oredict.prefix.ingot',
+      'item.gt6ce.ingot',
+      'item.gt6ce.colored_panel',
+      'block.gt6ce.ore_hosted',
+      'gt6ce.tag.part.wire_01',
+      'gt6ce.tag.form.storage_blocks',
+      'tooltip.gt6ce.pipe.stepsize',
+    ]);
+  });
+
+  it('reconcileGlossaryKeys 100% 分类五类桶并检出未解释与跨桶重复键', () => {
+    const terms = [
+      glossary({
+        id: 'prefix-ingot',
+        keys: { gt6: ['oredict.prefix.ingot'], gt6ce: ['oredict.prefix.ingot', 'item.gt6ce.ingot'] },
+      }),
+    ];
+    const glossaryDeriv: GlossaryDerivationsConfig = {
+      version: 1,
+      excludedPrefixes: [
+        { key: 'oredict.prefix.alloy', category: 'op-unused', reason: 'unused' },
+        { key: 'oredict.prefix.blockOre', category: 'orphan-legacy', reason: 'orphan', aliasOf: 'blockRaw' },
+        { key: 'oredict.prefix.oreDense', category: 'external-compat', reason: 'compat' },
+      ],
+      multiArgTemplates: [{ key: 'block.gt6ce.ore_hosted', en: '%1$s %2$s', zh: '%1$s%2$s', reason: '宿主矿石' }],
+      excludedTemplates: [{ keys: ['item.gt6ce.electric_tool.empty'], reason: '电动工具' }],
+      excludedTagParts: [{ keys: ['gt6ce.tag.part.aggregate'], reason: '非线缆/管道标签' }],
+    };
+
+    const report = reconcileGlossaryKeys(
+      terms,
+      glossaryDeriv,
+      [
+        'oredict.prefix.ingot',
+        'oredict.prefix.alloy',
+        'oredict.prefix.blockOre',
+        'oredict.prefix.oreDense',
+        'block.gt6ce.ore_hosted',
+        'item.gt6ce.electric_tool.empty',
+        'gt6ce.tag.part.aggregate',
+        'oredict.prefix.unaccountedKey',
+      ],
+      'glossary-test',
+    );
+    expect(report.counts).toEqual({
+      total: 8,
+      coveredByGlossary: 1,
+      excludedPrefixes: 3,
+      multiArgTemplates: 1,
+      excludedTemplates: 1,
+      excludedTagParts: 1,
+      unaccounted: 1,
+      duplicatedKeys: 0,
+    });
+    expect(report.excludedPrefixesByCategory).toEqual({
+      'op-unused': 1,
+      'orphan-legacy': 1,
+      'external-compat': 1,
+    });
+    expect(report.unaccounted).toEqual(['oredict.prefix.unaccountedKey']);
+
+    const dupReport = reconcileGlossaryKeys(
+      [glossary({ id: 'dup', keys: { gt6: ['oredict.prefix.alloy'] } })],
+      glossaryDeriv,
+      ['oredict.prefix.alloy'],
+      'dup-test',
+    );
+    expect(dupReport.duplicatedKeys).toEqual(['oredict.prefix.alloy']);
+    expect(dupReport.counts.duplicatedKeys).toBe(1);
+  });
 });
 
 describe('kb query', () => {
@@ -483,15 +740,26 @@ describe('kb query', () => {
         zh: { canonical: '黑色' },
       }),
     ],
-    [glossary({ id: 'prefix-ingot', en: { canonical: 'Ingot' }, zh: { canonical: '锭' } })],
+    [
+      glossary({
+        id: 'prefix-ingot',
+        admission: 'manual:#66',
+        en: { canonical: 'Ingot' },
+        zh: { canonical: '锭' },
+        pattern: { en: '{mat} Ingot', zh: '{mat}锭' },
+        dedupSuffix: ['矿'],
+      }),
+    ],
   );
 
-  it('按 id、中文、英文别名、符号与语言键命中', () => {
+  it('按 id、中文、英文别名、符号、模板与语言键命中', () => {
     expect(queryKnowledgeBase(kb, 'trinium')[0]?.id).toBe('trinium');
     expect(queryKnowledgeBase(kb, '三元金属')[0]?.matchedOn).toBe('zh.canonical');
     expect(queryKnowledgeBase(kb, 'Ke')[0]?.id).toBe('trinium');
     expect(queryKnowledgeBase(kb, 'gt.material.Trinium')[0]?.matchedOn).toBe('keys.gt6');
     expect(queryKnowledgeBase(kb, '特林金属')[0]?.matchedOn).toBe('zh.legacy');
+    expect(queryKnowledgeBase(kb, '{mat}锭')[0]?.matchedOn).toBe('pattern.zh');
+    expect(queryKnowledgeBase(kb, 'manual:#66')[0]?.id).toBe('prefix-ingot');
   });
 
   it('可限定域与条数', () => {
@@ -612,6 +880,43 @@ describe('kb render-md', () => {
       '[MT.java](https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/AM.java#L61)',
     );
     expect(docs['materials.md']).toContain('[MT.java](https://example.org/no-line-anchor)');
+  });
+
+  it('阶段二存在 glossary 与 glossaryDerivations 时生成 glossary.md 并链接至 index.md', () => {
+    const phase2Kb = knowledgeBase(
+      [material({ id: 'iron', en: { canonical: 'Iron' }, zh: { canonical: '铁' }, category: 'element' })],
+      [
+        glossary({
+          id: 'prefix-ore-small',
+          admission: 'manual:#66',
+          domain: 'prefix',
+          keys: { gt6: ['oredict.prefix.oreSmall'], gt6ce: ['block.gt6ce.ore_small'] },
+          en: { canonical: 'Small Ore' },
+          zh: { canonical: '贫瘠矿石' },
+          pattern: { en: 'Small {mat} Ore', zh: '贫瘠{mat}矿石' },
+          dedupSuffix: ['矿'],
+          opRef:
+            'https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L100',
+        }),
+      ],
+      emptyDerivations,
+      {
+        version: 1,
+        excludedPrefixes: [{ key: 'oredict.prefix.oreDense', category: 'external-compat', reason: '外部兼容' }],
+        multiArgTemplates: [{ key: 'block.gt6ce.ore_hosted', en: '%1$s %2$s', zh: '%1$s%2$s', reason: '宿主矿石' }],
+        excludedTemplates: [{ keys: ['item.gt6ce.electric_tool.empty'], reason: '电动工具' }],
+        excludedTagParts: [{ keys: ['gt6ce.tag.part.aggregate'], reason: '非线缆/管道标签' }],
+      },
+    );
+    const docs = renderMaterialsMarkdown(phase2Kb);
+    expect(Object.keys(docs).sort()).toEqual(['derivations.md', 'glossary.md', 'index.md', 'materials.md']);
+    expect(docs['index.md']).toContain('[glossary.md](glossary.md)');
+    expect(docs['index.md']).toContain('## 规则术语域分布');
+    expect(docs['glossary.md']).toContain('贫瘠{mat}矿石');
+    expect(docs['glossary.md']).toContain('`矿`');
+    expect(docs['glossary.md']).toContain('[OP.java]');
+    expect(docs['derivations.md']).toContain('glossary-derivations');
+    expect(docs['derivations.md']).toContain('`block.gt6ce.ore_hosted`');
   });
 
   it('Unicode 风险检测可识别非 BMP、BMP 新增汉字区与扩展 A', () => {

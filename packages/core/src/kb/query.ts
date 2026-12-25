@@ -102,6 +102,12 @@ function glossaryCandidates(record: GlossaryRecord, term: string): Candidate[] {
     for (const key of keys ?? []) fields.push([`keys.${namespace}`, key]);
   }
   fields.push(['domain', record.domain]);
+  fields.push(['admission', record.admission]);
+  if (record.pattern) {
+    fields.push(['pattern.zh', record.pattern.zh]);
+    if (record.pattern.en) fields.push(['pattern.en', record.pattern.en]);
+  }
+  for (const suffix of record.dedupSuffix ?? []) fields.push(['dedupSuffix', suffix]);
 
   return candidatesOf('glossary', record.id, record.en.canonical, record.zh.canonical, fields, term).map(
     (candidate) => ({

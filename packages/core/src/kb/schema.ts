@@ -11,7 +11,14 @@ import type {
   DeferredModifier,
   DerivationFamily,
   EvidenceLevel,
+  ExcludedPrefixCategory,
+  ExcludedPrefixEntry,
+  GlossaryAdmission,
+  GlossaryDerivationsConfig,
   GlossaryDomain,
+  GlossaryKeyExclusionGroup,
+  GlossaryMultiArgTemplate,
+  GlossaryPattern,
   GlossaryRecord,
   LegacyTermStatus,
   MaterialAdmission,
@@ -93,7 +100,19 @@ export const evidenceLevelSchema = z.enum(['verified', 'inferred', 'unknown']);
 
 export const ceParityStatusSchema = z.enum(['active', 'removed', 'renamed', 'legacy-only']);
 
+export const glossaryAdmissionSchema = z.enum([
+  'rule:consensus',
+  'rule:modifier-consensus',
+  'rule:prefix-consensus',
+  'manual:#63',
+  'manual:#66',
+  'manual:#67',
+  'manual:#68',
+]);
+
 export const glossaryDomainSchema = z.enum(['prefix', 'affix', 'tier', 'mechanic', 'ui', 'unit']);
+
+export const excludedPrefixCategorySchema = z.enum(['op-unused', 'orphan-legacy', 'external-compat']);
 
 export const legacyTermStatusSchema = z.enum(['legacy', 'rejected', 'proposed']);
 
@@ -187,16 +206,64 @@ export const materialRecordSchema = z
   })
   .strict();
 
+export const glossaryPatternSchema = z
+  .object({
+    en: z.string().min(1).optional(),
+    zh: z.string().min(1),
+  })
+  .strict();
+
 export const glossaryRecordSchema = z
   .object({
     id: kebabSchema,
+    admission: glossaryAdmissionSchema,
     domain: glossaryDomainSchema,
     keys: materialKeysSchema.optional(),
     en: z.object(localizedEnShape).strict(),
     zh: z.object(localizedZhShape).strict(),
+    pattern: glossaryPatternSchema.optional(),
+    dedupSuffix: stringListSchema.min(1).optional(),
+    opRef: httpUrlSchema.optional(),
     seeAlso: stringListSchema.optional(),
     allowSameZhReason: z.string().min(1).optional(),
     notes: z.string().min(1).optional(),
+  })
+  .strict();
+
+export const excludedPrefixEntrySchema = z
+  .object({
+    key: keySchema,
+    category: excludedPrefixCategorySchema,
+    reason: z.string().min(1),
+    aliasOf: z.string().min(1).optional(),
+    opRef: httpUrlSchema.optional(),
+  })
+  .strict();
+
+export const glossaryMultiArgTemplateSchema = z
+  .object({
+    key: keySchema,
+    en: z.string().min(1),
+    zh: z.string().min(1),
+    reason: z.string().min(1),
+  })
+  .strict();
+
+export const glossaryKeyExclusionGroupSchema = z
+  .object({
+    keys: uniqueArray(keySchema, '排除键重复').min(1),
+    reason: z.string().min(1),
+  })
+  .strict();
+
+export const glossaryDerivationsSchema = z
+  .object({
+    version: z.literal(1),
+    description: z.string().min(1).optional(),
+    excludedPrefixes: z.array(excludedPrefixEntrySchema),
+    multiArgTemplates: z.array(glossaryMultiArgTemplateSchema),
+    excludedTemplates: z.array(glossaryKeyExclusionGroupSchema),
+    excludedTagParts: z.array(glossaryKeyExclusionGroupSchema),
   })
   .strict();
 
@@ -253,7 +320,9 @@ export const MATERIAL_TRAITS: readonly MaterialTrait[] = materialTraitSchema.opt
 export const ORIGIN_KINDS: readonly OriginKind[] = originKindSchema.options;
 export const EVIDENCE_LEVELS: readonly EvidenceLevel[] = evidenceLevelSchema.options;
 export const CE_PARITY_STATUSES: readonly CeParityStatus[] = ceParityStatusSchema.options;
+export const GLOSSARY_ADMISSIONS: readonly GlossaryAdmission[] = glossaryAdmissionSchema.options;
 export const GLOSSARY_DOMAINS: readonly GlossaryDomain[] = glossaryDomainSchema.options;
+export const EXCLUDED_PREFIX_CATEGORIES: readonly ExcludedPrefixCategory[] = excludedPrefixCategorySchema.options;
 export const LEGACY_TERM_STATUSES: readonly LegacyTermStatus[] = legacyTermStatusSchema.options;
 
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -265,7 +334,12 @@ function assertSchemaMatchesType<A, B>(_matched: Exact<A, B> extends true ? true
 
 assertSchemaMatchesType<z.infer<typeof materialSymbolSchema>, MaterialSymbol>(true);
 assertSchemaMatchesType<z.infer<typeof materialRecordSchema>, MaterialRecord>(true);
+assertSchemaMatchesType<z.infer<typeof glossaryPatternSchema>, GlossaryPattern>(true);
 assertSchemaMatchesType<z.infer<typeof glossaryRecordSchema>, GlossaryRecord>(true);
+assertSchemaMatchesType<z.infer<typeof excludedPrefixEntrySchema>, ExcludedPrefixEntry>(true);
+assertSchemaMatchesType<z.infer<typeof glossaryMultiArgTemplateSchema>, GlossaryMultiArgTemplate>(true);
+assertSchemaMatchesType<z.infer<typeof glossaryKeyExclusionGroupSchema>, GlossaryKeyExclusionGroup>(true);
+assertSchemaMatchesType<z.infer<typeof glossaryDerivationsSchema>, GlossaryDerivationsConfig>(true);
 assertSchemaMatchesType<z.infer<typeof derivationFamilySchema>, DerivationFamily>(true);
 assertSchemaMatchesType<z.infer<typeof deferredModifierSchema>, DeferredModifier>(true);
 assertSchemaMatchesType<z.infer<typeof materialDerivationsSchema>, MaterialDerivationsConfig>(true);
