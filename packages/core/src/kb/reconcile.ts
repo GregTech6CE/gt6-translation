@@ -225,8 +225,8 @@ function addOwner(index: Map<string, string[]>, key: string, owner: string): voi
 /**
  * 规则术语域对账。
  *
- * 分类顺序：glossary → excludedPrefixes → multiArgTemplates → excludedTemplates → excludedTagParts；
- * 五者都不命中即 unaccounted；同一目标键落入多个归属即 duplicatedKeys。
+ * 分类顺序：glossary → excludedPrefixes → multiArgTemplates → domainTemplates → excludedTemplates → excludedTagParts；
+ * 六者都不命中即 unaccounted；同一目标键落入多个归属即 duplicatedKeys。
  */
 export function reconcileGlossaryKeys(
   glossary: readonly GlossaryRecord[],
@@ -248,6 +248,11 @@ export function reconcileGlossaryKeys(
   const multiArgOwners = new Map<string, string[]>();
   glossaryDerivations.multiArgTemplates.forEach((entry, idx) => {
     addOwner(multiArgOwners, entry.key, `multi-arg-template:${idx}`);
+  });
+
+  const domainTemplateOwners = new Map<string, string[]>();
+  (glossaryDerivations.domainTemplates ?? []).forEach((entry, idx) => {
+    addOwner(domainTemplateOwners, entry.key, `domain-template:${entry.domain}:${idx}`);
   });
 
   const excludedTemplateOwners = new Map<string, string[]>();
@@ -273,6 +278,7 @@ export function reconcileGlossaryKeys(
   const seen = new Set<string>();
   let coveredByGlossary = 0;
   let multiArgTemplates = 0;
+  let domainTemplates = 0;
   let excludedTemplates = 0;
   let excludedTagParts = 0;
 
@@ -292,6 +298,10 @@ export function reconcileGlossaryKeys(
       multiArgTemplates += 1;
       continue;
     }
+    if (domainTemplateOwners.has(key)) {
+      domainTemplates += 1;
+      continue;
+    }
     if (excludedTemplateOwners.has(key)) {
       excludedTemplates += 1;
       continue;
@@ -308,6 +318,7 @@ export function reconcileGlossaryKeys(
     ...glossaryOwners,
     ...excludedPrefixOwners,
     ...multiArgOwners,
+    ...domainTemplateOwners,
     ...excludedTemplateOwners,
     ...excludedTagPartOwners,
   ]) {
@@ -330,6 +341,7 @@ export function reconcileGlossaryKeys(
     coveredByGlossary,
     excludedPrefixesByCategory,
     multiArgTemplates,
+    domainTemplates,
     excludedTemplates,
     excludedTagParts,
     unaccounted,
@@ -339,6 +351,7 @@ export function reconcileGlossaryKeys(
       coveredByGlossary,
       excludedPrefixes,
       multiArgTemplates,
+      domainTemplates,
       excludedTemplates,
       excludedTagParts,
       unaccounted: unaccounted.length,

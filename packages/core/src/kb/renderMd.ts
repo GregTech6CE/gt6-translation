@@ -358,6 +358,19 @@ function renderDerivations(knowledgeBase: KnowledgeBase): string {
         '',
       );
     }
+    if ((glossaryDerivations.domainTemplates ?? []).length > 0) {
+      lines.push(
+        '### GT6CE 域特化模板（domainTemplates）',
+        '',
+        '| 语言键 | 基础术语 | 语义域 | 英文模板 | 中文模板 | 说明 |',
+        '| --- | --- | --- | --- | --- | --- |',
+        ...(glossaryDerivations.domainTemplates ?? []).map(
+          (entry) =>
+            `| \`${entry.key}\` | \`${entry.baseId}\` | \`${entry.domain}\` | \`${cell(entry.en)}\` | \`${cell(entry.zh)}\` | ${cell(entry.reason ?? '—')} |`,
+        ),
+        '',
+      );
+    }
     if (glossaryDerivations.excludedTemplates.length > 0) {
       lines.push(
         '### 排除参数化模板组（excludedTemplates）',

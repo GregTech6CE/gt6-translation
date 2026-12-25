@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "阶段二规则术语排除表与多参数模板配置：逐键登记 OP 未使用/历史残留/外模组兼容前缀，分组登记 GT6CE 多参数复合模板、非前缀包装模板与非线缆/管道部件标签，配合 knowledge/glossary.jsonl 实现 GT6（481 键）与 GT6CE（434 键）100% 键守恒对账。",
+  "description": "阶段二规则术语排除表、多参数模板与域特化模板配置：逐键登记 OP 未使用/历史残留/外模组兼容前缀，登记 GT6CE 多参数复合模板（multiArgTemplates）与 5 域特化模板（domainTemplates），并分组登记非前缀包装模板与非线缆/管道部件标签，配合 knowledge/glossary.jsonl 实现 GT6（481 键）与 GT6CE（502 键）100% 键守恒对账。",
   "excludedPrefixes": [
     {
       "key": "oredict.prefix.alloy",
@@ -1352,6 +1352,60 @@
       "reason": "GT6CE 双参数宿岩矿石拼接模板（宿主岩石 + 矿石形态），替代已移除的 block.gt6ce.ore_broken。"
     },
     {
+      "key": "block.gt6ce.ore_hosted.end_stone",
+      "en": "End %2$s",
+      "zh": "%1$s%2$s",
+      "reason": "GT6CE 末地石宿岩矿石特化模板（英文简写 End，中文显式遮罩以保留完整宿主名 %1$s%2$s）。"
+    },
+    {
+      "key": "block.gt6ce.ore_hosted.gravel",
+      "en": "%1$s %2$s",
+      "zh": "%2$s沙砾",
+      "reason": "GT6CE 沙砾宿岩矿石中文特化模板（中文使用「%2$s沙砾」，英文沿用默认 block.gt6ce.ore_hosted）。"
+    },
+    {
+      "key": "block.gt6ce.ore_hosted.netherrack",
+      "en": "Nether %2$s",
+      "zh": "%1$s%2$s",
+      "reason": "GT6CE 下界岩宿岩矿石特化模板（英文简写 Nether，中文显式遮罩以保留完整宿主名 %1$s%2$s）。"
+    },
+    {
+      "key": "block.gt6ce.ore_hosted.red_sand",
+      "en": "%1$s %2$s",
+      "zh": "%2$s红矿沙",
+      "reason": "GT6CE 红沙宿岩矿石中文特化模板（中文使用「%2$s红矿沙」，英文沿用默认 block.gt6ce.ore_hosted）。"
+    },
+    {
+      "key": "block.gt6ce.ore_hosted.sand",
+      "en": "%1$s %2$s",
+      "zh": "%2$s矿沙",
+      "reason": "GT6CE 沙子宿岩矿石中文特化模板（中文使用「%2$s矿沙」，英文沿用默认 block.gt6ce.ore_hosted）。"
+    },
+    {
+      "key": "block.gt6ce.ore_hosted.stone_blueschist",
+      "en": "Schist %2$s",
+      "zh": "%1$s%2$s",
+      "reason": "GT6CE 蓝片岩宿岩矿石特化模板（英文简写 Schist，中文显式遮罩以保留完整宿主名 %1$s%2$s）。"
+    },
+    {
+      "key": "block.gt6ce.ore_hosted.stone_granite_black",
+      "en": "Granite %2$s",
+      "zh": "%1$s%2$s",
+      "reason": "GT6CE 黑花岗岩宿岩矿石特化模板（英文简写 Granite，中文显式遮罩以保留完整宿主名 %1$s%2$s）。"
+    },
+    {
+      "key": "block.gt6ce.ore_hosted.stone_granite_red",
+      "en": "Granite %2$s",
+      "zh": "%1$s%2$s",
+      "reason": "GT6CE 红花岗岩宿岩矿石特化模板（英文简写 Granite，中文显式遮罩以保留完整宿主名 %1$s%2$s）。"
+    },
+    {
+      "key": "block.gt6ce.ore_hosted.stone_greenschist",
+      "en": "Schist %2$s",
+      "zh": "%1$s%2$s",
+      "reason": "GT6CE 绿片岩宿岩矿石特化模板（英文简写 Schist，中文显式遮罩以保留完整宿主名 %1$s%2$s）。"
+    },
+    {
       "key": "block.gt6ce.stone",
       "en": "%s %s",
       "zh": "%s %s",
@@ -1364,9 +1418,449 @@
       "reason": "GT6CE 双参数染色面板拼接模板（颜色 + 面板类型），非单材料矿辞前缀。"
     }
   ],
+  "domainTemplates": [
+    {
+      "key": "block.gt6ce.block_dust.polymer",
+      "baseId": "prefix-block-dust",
+      "domain": "polymer",
+      "en": "Block of %s Pulp",
+      "zh": "%s锯末块"
+    },
+    {
+      "key": "block.gt6ce.block_dust.wood",
+      "baseId": "prefix-block-dust",
+      "domain": "wood",
+      "en": "Block of %s Pulp",
+      "zh": "%s锯末块"
+    },
+    {
+      "key": "block.gt6ce.block_ingot.fuel",
+      "baseId": "prefix-block-ingot",
+      "domain": "fuel",
+      "en": "Block of %s Brick",
+      "zh": "%s锭块"
+    },
+    {
+      "key": "block.gt6ce.block_ingot.polymer",
+      "baseId": "prefix-block-ingot",
+      "domain": "polymer",
+      "en": "Block of %s Bar",
+      "zh": "%s锭块"
+    },
+    {
+      "key": "block.gt6ce.block_plate.polymer",
+      "baseId": "prefix-block-plate",
+      "domain": "polymer",
+      "en": "Block of %s Sheet",
+      "zh": "%s片块"
+    },
+    {
+      "key": "block.gt6ce.block_plate.wood",
+      "baseId": "prefix-block-plate",
+      "domain": "wood",
+      "en": "Block of %s Plank",
+      "zh": "%s板块"
+    },
+    {
+      "key": "block.gt6ce.block_raw.native",
+      "baseId": "prefix-block-raw",
+      "domain": "native",
+      "en": "Block of Native %s Ore",
+      "zh": "原生%s矿石块"
+    },
+    {
+      "key": "block.gt6ce.ore.native",
+      "baseId": "prefix-ore",
+      "domain": "native",
+      "en": "Native %s Ore",
+      "zh": "原生%s矿石"
+    },
+    {
+      "key": "block.gt6ce.ore_small.native",
+      "baseId": "prefix-ore-small",
+      "domain": "native",
+      "en": "Small Native %s Ore",
+      "zh": "贫瘠原生%s矿石"
+    },
+    {
+      "key": "item.gt6ce.bolt.wood",
+      "baseId": "prefix-bolt",
+      "domain": "wood",
+      "en": "Short %s Stick",
+      "zh": "%s螺栓"
+    },
+    {
+      "key": "item.gt6ce.crushed.native",
+      "baseId": "prefix-crushed",
+      "domain": "native",
+      "en": "Crushed Native %s Ore",
+      "zh": "粉碎原生%s矿石"
+    },
+    {
+      "key": "item.gt6ce.crushed_centrifuged.native",
+      "baseId": "prefix-crushed-centrifuged",
+      "domain": "native",
+      "en": "Refined Native %s Ore",
+      "zh": "离心原生%s矿石"
+    },
+    {
+      "key": "item.gt6ce.crushed_centrifuged_tiny.native",
+      "baseId": "prefix-crushed-centrifuged-tiny",
+      "domain": "native",
+      "en": "Tiny Refined Native %s Ore",
+      "zh": "小撮离心原生%s矿石"
+    },
+    {
+      "key": "item.gt6ce.crushed_purified.native",
+      "baseId": "prefix-crushed-purified",
+      "domain": "native",
+      "en": "Purified Native %s Ore",
+      "zh": "纯净原生%s矿石"
+    },
+    {
+      "key": "item.gt6ce.crushed_purified_tiny.native",
+      "baseId": "prefix-crushed-purified-tiny",
+      "domain": "native",
+      "en": "Tiny Purified Native %s Ore",
+      "zh": "小撮纯净原生%s矿石"
+    },
+    {
+      "key": "item.gt6ce.crushed_tiny.native",
+      "baseId": "prefix-crushed-tiny",
+      "domain": "native",
+      "en": "Tiny Crushed Native %s Ore",
+      "zh": "小撮粉碎原生%s矿石"
+    },
+    {
+      "key": "item.gt6ce.dust.polymer",
+      "baseId": "prefix-dust",
+      "domain": "polymer",
+      "en": "%s Pulp",
+      "zh": "%s锯末"
+    },
+    {
+      "key": "item.gt6ce.dust.wood",
+      "baseId": "prefix-dust",
+      "domain": "wood",
+      "en": "%s Pulp",
+      "zh": "%s锯末"
+    },
+    {
+      "key": "item.gt6ce.dust_div72.polymer",
+      "baseId": "prefix-dust-div72",
+      "domain": "polymer",
+      "en": "1/72nd of a Pile of %s Pulp",
+      "zh": "1/72份%s锯末"
+    },
+    {
+      "key": "item.gt6ce.dust_div72.wood",
+      "baseId": "prefix-dust-div72",
+      "domain": "wood",
+      "en": "1/72nd of a Pile of %s Pulp",
+      "zh": "1/72份%s锯末"
+    },
+    {
+      "key": "item.gt6ce.dust_small.polymer",
+      "baseId": "prefix-dust-small",
+      "domain": "polymer",
+      "en": "Small Pile of %s Pulp",
+      "zh": "小堆%s锯末"
+    },
+    {
+      "key": "item.gt6ce.dust_small.wood",
+      "baseId": "prefix-dust-small",
+      "domain": "wood",
+      "en": "Small Pile of %s Pulp",
+      "zh": "小堆%s锯末"
+    },
+    {
+      "key": "item.gt6ce.dust_tiny.polymer",
+      "baseId": "prefix-dust-tiny",
+      "domain": "polymer",
+      "en": "Tiny Pile of %s Pulp",
+      "zh": "小撮%s锯末"
+    },
+    {
+      "key": "item.gt6ce.dust_tiny.wood",
+      "baseId": "prefix-dust-tiny",
+      "domain": "wood",
+      "en": "Tiny Pile of %s Pulp",
+      "zh": "小撮%s锯末"
+    },
+    {
+      "key": "item.gt6ce.foil.polymer",
+      "baseId": "prefix-foil",
+      "domain": "polymer",
+      "en": "Thin %s Sheet",
+      "zh": "薄%s片"
+    },
+    {
+      "key": "item.gt6ce.ingot.fuel",
+      "baseId": "prefix-ingot",
+      "domain": "fuel",
+      "en": "%s Brick",
+      "zh": "%s锭"
+    },
+    {
+      "key": "item.gt6ce.ingot.polymer",
+      "baseId": "prefix-ingot",
+      "domain": "polymer",
+      "en": "%s Bar",
+      "zh": "%s锭"
+    },
+    {
+      "key": "item.gt6ce.ingot_double.fuel",
+      "baseId": "prefix-ingot-double",
+      "domain": "fuel",
+      "en": "Double %s Brick",
+      "zh": "双重%s锭"
+    },
+    {
+      "key": "item.gt6ce.ingot_double.polymer",
+      "baseId": "prefix-ingot-double",
+      "domain": "polymer",
+      "en": "Double %s Bar",
+      "zh": "双重%s锭"
+    },
+    {
+      "key": "item.gt6ce.ingot_quadruple.fuel",
+      "baseId": "prefix-ingot-quadruple",
+      "domain": "fuel",
+      "en": "Quadruple %s Brick",
+      "zh": "四重%s锭"
+    },
+    {
+      "key": "item.gt6ce.ingot_quadruple.polymer",
+      "baseId": "prefix-ingot-quadruple",
+      "domain": "polymer",
+      "en": "Quadruple %s Bar",
+      "zh": "四重%s锭"
+    },
+    {
+      "key": "item.gt6ce.ingot_quintuple.fuel",
+      "baseId": "prefix-ingot-quintuple",
+      "domain": "fuel",
+      "en": "Quintuple %s Brick",
+      "zh": "五重%s锭"
+    },
+    {
+      "key": "item.gt6ce.ingot_quintuple.polymer",
+      "baseId": "prefix-ingot-quintuple",
+      "domain": "polymer",
+      "en": "Quintuple %s Bar",
+      "zh": "五重%s锭"
+    },
+    {
+      "key": "item.gt6ce.ingot_triple.fuel",
+      "baseId": "prefix-ingot-triple",
+      "domain": "fuel",
+      "en": "Triple %s Brick",
+      "zh": "三重%s锭"
+    },
+    {
+      "key": "item.gt6ce.ingot_triple.polymer",
+      "baseId": "prefix-ingot-triple",
+      "domain": "polymer",
+      "en": "Triple %s Bar",
+      "zh": "三重%s锭"
+    },
+    {
+      "key": "item.gt6ce.nugget.fuel",
+      "baseId": "prefix-nugget",
+      "domain": "fuel",
+      "en": "%s Pellet",
+      "zh": "%s粒"
+    },
+    {
+      "key": "item.gt6ce.nugget.polymer",
+      "baseId": "prefix-nugget",
+      "domain": "polymer",
+      "en": "%s Chip",
+      "zh": "%s粒"
+    },
+    {
+      "key": "item.gt6ce.nugget.wood",
+      "baseId": "prefix-nugget",
+      "domain": "wood",
+      "en": "%s Chip",
+      "zh": "%s木屑"
+    },
+    {
+      "key": "item.gt6ce.ore_raw.native",
+      "baseId": "prefix-ore-raw",
+      "domain": "native",
+      "en": "Raw Native %s Ore",
+      "zh": "原生%s矿石原矿"
+    },
+    {
+      "key": "item.gt6ce.plate.polymer",
+      "baseId": "prefix-plate",
+      "domain": "polymer",
+      "en": "%s Sheet",
+      "zh": "%s片"
+    },
+    {
+      "key": "item.gt6ce.plate.wood",
+      "baseId": "prefix-plate",
+      "domain": "wood",
+      "en": "%s Plank",
+      "zh": "%s板"
+    },
+    {
+      "key": "item.gt6ce.plate_curved.polymer",
+      "baseId": "prefix-plate-curved",
+      "domain": "polymer",
+      "en": "Curved %s Sheet",
+      "zh": "弯曲%s片"
+    },
+    {
+      "key": "item.gt6ce.plate_curved.wood",
+      "baseId": "prefix-plate-curved",
+      "domain": "wood",
+      "en": "Curved %s Plank",
+      "zh": "弯曲%s板"
+    },
+    {
+      "key": "item.gt6ce.plate_dense.polymer",
+      "baseId": "prefix-plate-dense",
+      "domain": "polymer",
+      "en": "Dense %s Sheet",
+      "zh": "致密%s片"
+    },
+    {
+      "key": "item.gt6ce.plate_dense.wood",
+      "baseId": "prefix-plate-dense",
+      "domain": "wood",
+      "en": "Dense %s Plank",
+      "zh": "致密%s板"
+    },
+    {
+      "key": "item.gt6ce.plate_double.polymer",
+      "baseId": "prefix-plate-double",
+      "domain": "polymer",
+      "en": "Double %s Sheet",
+      "zh": "双重%s片"
+    },
+    {
+      "key": "item.gt6ce.plate_double.wood",
+      "baseId": "prefix-plate-double",
+      "domain": "wood",
+      "en": "Double %s Plank",
+      "zh": "双重%s板"
+    },
+    {
+      "key": "item.gt6ce.plate_quadruple.polymer",
+      "baseId": "prefix-plate-quadruple",
+      "domain": "polymer",
+      "en": "Quadruple %s Sheet",
+      "zh": "四重%s片"
+    },
+    {
+      "key": "item.gt6ce.plate_quadruple.wood",
+      "baseId": "prefix-plate-quadruple",
+      "domain": "wood",
+      "en": "Quadruple %s Plank",
+      "zh": "四重%s板"
+    },
+    {
+      "key": "item.gt6ce.plate_quintuple.polymer",
+      "baseId": "prefix-plate-quintuple",
+      "domain": "polymer",
+      "en": "Quintuple %s Sheet",
+      "zh": "五重%s片"
+    },
+    {
+      "key": "item.gt6ce.plate_quintuple.wood",
+      "baseId": "prefix-plate-quintuple",
+      "domain": "wood",
+      "en": "Quintuple %s Plank",
+      "zh": "五重%s板"
+    },
+    {
+      "key": "item.gt6ce.plate_tiny.polymer",
+      "baseId": "prefix-plate-tiny",
+      "domain": "polymer",
+      "en": "Tiny %s Sheet",
+      "zh": "小块%s片"
+    },
+    {
+      "key": "item.gt6ce.plate_tiny.wood",
+      "baseId": "prefix-plate-tiny",
+      "domain": "wood",
+      "en": "Tiny %s Plank",
+      "zh": "小块%s板"
+    },
+    {
+      "key": "item.gt6ce.plate_triple.polymer",
+      "baseId": "prefix-plate-triple",
+      "domain": "polymer",
+      "en": "Triple %s Sheet",
+      "zh": "三重%s片"
+    },
+    {
+      "key": "item.gt6ce.plate_triple.wood",
+      "baseId": "prefix-plate-triple",
+      "domain": "wood",
+      "en": "Triple %s Plank",
+      "zh": "三重%s板"
+    },
+    {
+      "key": "item.gt6ce.rock_gt.native",
+      "baseId": "prefix-rock-gt",
+      "domain": "native",
+      "en": "Native %s bearing Rock",
+      "zh": "含原生%s岩石"
+    },
+    {
+      "key": "item.gt6ce.rock_gt.stone",
+      "baseId": "prefix-rock-gt",
+      "domain": "stone",
+      "en": "%s Rock",
+      "zh": "%s岩石"
+    },
+    {
+      "key": "item.gt6ce.rock_gt.wood",
+      "baseId": "prefix-rock-gt",
+      "domain": "wood",
+      "en": "%s",
+      "zh": "%s"
+    },
+    {
+      "key": "item.gt6ce.scrap_gt.stone",
+      "baseId": "prefix-scrap-gt",
+      "domain": "stone",
+      "en": "%s Pebbles",
+      "zh": "%s碎石"
+    },
+    {
+      "key": "item.gt6ce.scrap_gt.wood",
+      "baseId": "prefix-scrap-gt",
+      "domain": "wood",
+      "en": "%s Splinters",
+      "zh": "%s废料"
+    },
+    {
+      "key": "item.gt6ce.stick.wood",
+      "baseId": "prefix-stick",
+      "domain": "wood",
+      "en": "%s Stick",
+      "zh": "%s杆"
+    },
+    {
+      "key": "item.gt6ce.stick_long.wood",
+      "baseId": "prefix-stick-long",
+      "domain": "wood",
+      "en": "Long %s Stick",
+      "zh": "长%s杆"
+    }
+  ],
   "excludedTemplates": [
     {
-      "keys": ["block.gt6ce.bookshelf_variant", "block.gt6ce.material_bush", "block.gt6ce.stone_slab"],
+      "keys": [
+        "block.gt6ce.bookshelf_variant",
+        "block.gt6ce.material_bush",
+        "block.gt6ce.stone_slab"
+      ],
       "reason": "非矿辞前缀方块变体包装键"
     },
     {
@@ -1424,15 +1918,21 @@
       "reason": "通用工具双占位命名拼接键（结尾为 named）"
     },
     {
-      "keys": ["item.gt6ce.material_panel"],
+      "keys": [
+        "item.gt6ce.material_panel"
+      ],
       "reason": "通用双参数面板格式化键（非矿辞前缀）"
     },
     {
-      "keys": ["item.gt6ce.unit"],
+      "keys": [
+        "item.gt6ce.unit"
+      ],
       "reason": "纯透传通用格式化键（无形态词）"
     },
     {
-      "keys": ["item.gt6ce.electric_tool.empty"],
+      "keys": [
+        "item.gt6ce.electric_tool.empty"
+      ],
       "reason": "电动工具空壳状态包装键（非矿辞材料前缀）"
     }
   ],
@@ -1478,7 +1978,11 @@
       "reason": "特定材料/任意聚合部件标签（如 any_*、*_dusts、*_plates 等，非通用线缆/管道形态前缀）"
     },
     {
-      "keys": ["gt6ce.tag.part.ore_deepslate", "gt6ce.tag.part.ore_dense", "gt6ce.tag.part.ore_netherrack"],
+      "keys": [
+        "gt6ce.tag.part.ore_deepslate",
+        "gt6ce.tag.part.ore_dense",
+        "gt6ce.tag.part.ore_netherrack"
+      ],
       "reason": "矿石/储存块等通用分类部件标签（对应具体形态已由前缀记录或 form 模板覆盖）"
     },
     {

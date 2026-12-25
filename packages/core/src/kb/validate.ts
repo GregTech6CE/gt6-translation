@@ -471,6 +471,7 @@ function checkGlossary(glossary: readonly GlossaryRecord[], issues: ValidationIs
 
 function checkGlossaryDerivations(
   config: GlossaryDerivationsConfig | undefined,
+  glossaryIds: ReadonlySet<string>,
   issues: ValidationIssue[],
 ): Map<string, string> {
   const owner = new Map<string, string>();
@@ -520,6 +521,28 @@ function checkGlossaryDerivations(
     if (PLACEHOLDER_ZH_PATTERN.test(entry.zh)) {
       issues.push(
         issue('zh.placeholder-meta', 'error', `multiArgTemplates 中文模板含占位/元信息文本：${entry.zh}`, entry.key),
+      );
+    }
+  }
+
+  for (const entry of config.domainTemplates ?? []) {
+    registerKey(entry.key, `domainTemplates:${entry.domain}`);
+    if (!glossaryIds.has(entry.baseId)) {
+      issues.push(
+        issue(
+          'glossary-derivation.dangling-base-id',
+          'error',
+          `domainTemplates 的 baseId 引用了不存在的术语 id：${entry.baseId}`,
+          entry.key,
+        ),
+      );
+    }
+    if (FORBIDDEN_ZH_PATTERN.test(entry.zh)) {
+      issues.push(issue('zh.forbidden-separator', 'error', `domainTemplates 中文模板含顿号：${entry.zh}`, entry.key));
+    }
+    if (PLACEHOLDER_ZH_PATTERN.test(entry.zh)) {
+      issues.push(
+        issue('zh.placeholder-meta', 'error', `domainTemplates 中文模板含占位/元信息文本：${entry.zh}`, entry.key),
       );
     }
   }
@@ -646,7 +669,8 @@ export function validateKnowledgeBase(
   const materialKeys = checkKeys(materials, 'materials', issues);
   const glossaryKeys = checkKeys(glossary, 'glossary', issues);
   const { placeholderOwner, deferredModifierOwner } = checkDerivations(derivations, issues);
-  const glossaryDerivationOwner = checkGlossaryDerivations(glossaryDerivations, issues);
+  const glossaryIds = new Set(glossary.map((record) => record.id));
+  const glossaryDerivationOwner = checkGlossaryDerivations(glossaryDerivations, glossaryIds, issues);
   checkCrossTableKeys(
     [
       { label: '材料', owner: materialKeys.owner },

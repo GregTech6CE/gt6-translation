@@ -215,6 +215,19 @@ export interface GlossaryMultiArgTemplate {
   reason: string;
 }
 
+/** GT6CE 域特化模板所属的材料语义域（与 GT6CE MaterialNameResolver 的 5 域白名单对齐）。 */
+export type TemplateMaterialDomain = 'wood' | 'stone' | 'native' | 'polymer' | 'fuel';
+
+/** GT6CE `<baseKey>.<domain>` 域特化模板（如 `item.gt6ce.dust.wood`、`block.gt6ce.ore.native`）。 */
+export interface GlossaryDomainTemplate {
+  key: string;
+  baseId: string;
+  domain: TemplateMaterialDomain;
+  en: string;
+  zh: string;
+  reason?: string;
+}
+
 /** 按理由归组的排除键桶（如工具/包装 `%s` 模板、非线缆/管道 `gt6ce.tag.part.*` 标签）。 */
 export interface GlossaryKeyExclusionGroup {
   keys: string[];
@@ -226,6 +239,7 @@ export interface GlossaryDerivationsConfig {
   description?: string;
   excludedPrefixes: ExcludedPrefixEntry[];
   multiArgTemplates: GlossaryMultiArgTemplate[];
+  domainTemplates?: GlossaryDomainTemplate[];
   excludedTemplates: GlossaryKeyExclusionGroup[];
   excludedTagParts: GlossaryKeyExclusionGroup[];
 }
@@ -350,7 +364,7 @@ export interface ReconcileReport {
  * 规则术语域联合对账结果。
  *
  * 每个目标键必须落在 coveredByGlossary / excludedPrefixes / multiArgTemplates /
- * excludedTemplates / excludedTagParts 之一；`unaccounted` 与 `duplicatedKeys` 必须为空。
+ * domainTemplates / excludedTemplates / excludedTagParts 之一；`unaccounted` 与 `duplicatedKeys` 必须为空。
  */
 export interface GlossaryReconcileReport {
   targetName: string;
@@ -358,6 +372,7 @@ export interface GlossaryReconcileReport {
   coveredByGlossary: number;
   excludedPrefixesByCategory: Record<ExcludedPrefixCategory, number>;
   multiArgTemplates: number;
+  domainTemplates: number;
   excludedTemplates: number;
   excludedTagParts: number;
   unaccounted: string[];
@@ -368,6 +383,7 @@ export interface GlossaryReconcileReport {
     coveredByGlossary: number;
     excludedPrefixes: number;
     multiArgTemplates: number;
+    domainTemplates: number;
     excludedTemplates: number;
     excludedTagParts: number;
     unaccounted: number;

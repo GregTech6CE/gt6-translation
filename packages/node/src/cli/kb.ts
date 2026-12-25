@@ -178,7 +178,7 @@ function printGlossaryReconcile(report: GlossaryReconcileReport): void {
       `排除前缀 ${counts.excludedPrefixes}（op-unused ${excludedPrefixesByCategory['op-unused']} / ` +
       `orphan-legacy ${excludedPrefixesByCategory['orphan-legacy']} / ` +
       `external-compat ${excludedPrefixesByCategory['external-compat']}）、` +
-      `多参模板 ${counts.multiArgTemplates}、排除模板 ${counts.excludedTemplates}、` +
+      `多参模板 ${counts.multiArgTemplates}、域特化模板 ${counts.domainTemplates}、排除模板 ${counts.excludedTemplates}、` +
       `排除标签 ${counts.excludedTagParts}、未解释 ${counts.unaccounted}、重复 ${counts.duplicatedKeys}`,
   );
   for (const key of report.unaccounted.slice(0, 20)) {

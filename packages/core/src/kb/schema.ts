@@ -15,6 +15,7 @@ import type {
   GlossaryAdmission,
   GlossaryDerivationsConfig,
   GlossaryDomain,
+  GlossaryDomainTemplate,
   GlossaryKeyExclusionGroup,
   GlossaryMultiArgTemplate,
   GlossaryPattern,
@@ -28,6 +29,7 @@ import type {
   MaterialSymbol,
   MaterialTrait,
   OriginKind,
+  TemplateMaterialDomain,
 } from './types.ts';
 
 /** 语言键：完整键名，不含 `<br>`、空白或其他分隔符。 */
@@ -112,6 +114,8 @@ export const glossaryAdmissionSchema = z.enum([
 export const glossaryDomainSchema = z.enum(['prefix', 'affix', 'tier', 'mechanic', 'ui', 'unit']);
 
 export const excludedPrefixCategorySchema = z.enum(['op-unused', 'orphan-legacy', 'external-compat']);
+
+export const templateMaterialDomainSchema = z.enum(['wood', 'stone', 'native', 'polymer', 'fuel']);
 
 export const legacyTermStatusSchema = z.enum(['legacy', 'rejected', 'proposed']);
 
@@ -248,6 +252,17 @@ export const glossaryMultiArgTemplateSchema = z
   })
   .strict();
 
+export const glossaryDomainTemplateSchema = z
+  .object({
+    key: keySchema,
+    baseId: kebabSchema,
+    domain: templateMaterialDomainSchema,
+    en: z.string().min(1),
+    zh: z.string().min(1),
+    reason: z.string().min(1).optional(),
+  })
+  .strict();
+
 export const glossaryKeyExclusionGroupSchema = z
   .object({
     keys: uniqueArray(keySchema, '排除键重复').min(1),
@@ -261,6 +276,7 @@ export const glossaryDerivationsSchema = z
     description: z.string().min(1).optional(),
     excludedPrefixes: z.array(excludedPrefixEntrySchema),
     multiArgTemplates: z.array(glossaryMultiArgTemplateSchema),
+    domainTemplates: z.array(glossaryDomainTemplateSchema).optional(),
     excludedTemplates: z.array(glossaryKeyExclusionGroupSchema),
     excludedTagParts: z.array(glossaryKeyExclusionGroupSchema),
   })
@@ -322,6 +338,7 @@ export const CE_PARITY_STATUSES: readonly CeParityStatus[] = ceParityStatusSchem
 export const GLOSSARY_ADMISSIONS: readonly GlossaryAdmission[] = glossaryAdmissionSchema.options;
 export const GLOSSARY_DOMAINS: readonly GlossaryDomain[] = glossaryDomainSchema.options;
 export const EXCLUDED_PREFIX_CATEGORIES: readonly ExcludedPrefixCategory[] = excludedPrefixCategorySchema.options;
+export const TEMPLATE_MATERIAL_DOMAINS: readonly TemplateMaterialDomain[] = templateMaterialDomainSchema.options;
 export const LEGACY_TERM_STATUSES: readonly LegacyTermStatus[] = legacyTermStatusSchema.options;
 
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -337,6 +354,7 @@ assertSchemaMatchesType<z.infer<typeof glossaryPatternSchema>, GlossaryPattern>(
 assertSchemaMatchesType<z.infer<typeof glossaryRecordSchema>, GlossaryRecord>(true);
 assertSchemaMatchesType<z.infer<typeof excludedPrefixEntrySchema>, ExcludedPrefixEntry>(true);
 assertSchemaMatchesType<z.infer<typeof glossaryMultiArgTemplateSchema>, GlossaryMultiArgTemplate>(true);
+assertSchemaMatchesType<z.infer<typeof glossaryDomainTemplateSchema>, GlossaryDomainTemplate>(true);
 assertSchemaMatchesType<z.infer<typeof glossaryKeyExclusionGroupSchema>, GlossaryKeyExclusionGroup>(true);
 assertSchemaMatchesType<z.infer<typeof glossaryDerivationsSchema>, GlossaryDerivationsConfig>(true);
 assertSchemaMatchesType<z.infer<typeof derivationFamilySchema>, DerivationFamily>(true);

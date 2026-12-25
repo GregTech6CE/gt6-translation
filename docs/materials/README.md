@@ -9,7 +9,7 @@
 | `knowledge/materials.jsonl` | 阶段一材料记录，每行一条按 `id` ASCII 字典序稳定排列；记录准入锁、语言键、完整英中规范名、化学符号、类别、形态、组成、出处、形态变体与 GT6/GT6CE 落点 |
 | `knowledge/material-derivations.json` | 规则派生材料族（反物质镜像、系统命名元素、任意占位、试剂 Y 系列、带质量数的同位素）与内部占位/彩蛋键；阶段一原冻结的 19 组修饰词/等级词已全量迁入 `glossary.jsonl` |
 | `knowledge/glossary.jsonl` | 阶段二规则术语记录，每行一条按 `id` ASCII 字典序稳定排列；覆盖矿辞形态前缀（`prefix`）、修饰词（`affix`）、等级词（`tier`）与关联 UI 术语（`ui`），记录准入锁、构词模板 `pattern`、尾字消重契约 `dedupSuffix` 与源码行链接 `opRef` |
-| `knowledge/glossary-derivations.json` | 规则术语排除表与多参数模板配置：逐键列出未启用/历史残留/外模组兼容前缀（`excludedPrefixes`），登记 GT6CE 多参数拼接模板（`multiArgTemplates`，如 `block.gt6ce.stone`、`block.gt6ce.ore_hosted`），并分组登记非前缀包装模板（`excludedTemplates`）与非线缆/管道部件标签（`excludedTagParts`） |
+| `knowledge/glossary-derivations.json` | 规则术语排除表、多参数模板与域特化模板配置：逐键列出未启用/历史残留/外模组兼容前缀（`excludedPrefixes`），登记 GT6CE 多参数拼接模板（`multiArgTemplates`，如 `block.gt6ce.stone`、`block.gt6ce.ore_hosted` 及其宿岩特化键）与 5 域特化模板（`domainTemplates`，`<baseKey>.<domain>`），并分组登记非前缀包装模板（`excludedTemplates`）与非线缆/管道部件标签（`excludedTagParts`） |
 
 结构契约的单一定义源在 `@gt6tg/core`（不再维护手写 JSON Schema 副本）：
 

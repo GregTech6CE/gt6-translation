@@ -210,11 +210,22 @@ describe('kb schema', () => {
       multiArgTemplates: [
         { key: 'block.gt6ce.ore_hosted', en: '%1$s %2$s', zh: '%1$s%2$s', reason: '双参数宿主矿石模板' },
       ],
+      domainTemplates: [
+        { key: 'item.gt6ce.dust.wood', baseId: 'prefix-dust', domain: 'wood', en: '%s Pulp', zh: '%s锯末' },
+      ],
       excludedTemplates: [{ keys: ['item.gt6ce.electric_tool.empty'], reason: '电动工具包装模板' }],
       excludedTagParts: [{ keys: ['gt6ce.tag.part.aggregate'], reason: '非线缆/管道部件标签' }],
     };
     expect(glossaryDerivationsSchema.safeParse(glossaryDerivations).success).toBe(true);
     expect(glossaryDerivationsSchema.safeParse({ ...glossaryDerivations, version: 2 }).success).toBe(false);
+    expect(
+      glossaryDerivationsSchema.safeParse({
+        ...glossaryDerivations,
+        domainTemplates: [
+          { key: 'item.gt6ce.dust.invalid', baseId: 'prefix-dust', domain: 'unknown', en: '%s', zh: '%s' },
+        ],
+      }).success,
+    ).toBe(false);
     expect(
       glossaryDerivationsSchema.safeParse({
         ...glossaryDerivations,
@@ -662,7 +673,7 @@ describe('kb reconcile', () => {
     ]);
   });
 
-  it('reconcileGlossaryKeys 100% 分类五类桶并检出未解释与跨桶重复键', () => {
+  it('reconcileGlossaryKeys 100% 分类六类桶并检出未解释与跨桶重复键', () => {
     const terms = [
       glossary({
         id: 'prefix-ingot',
@@ -677,6 +688,9 @@ describe('kb reconcile', () => {
         { key: 'oredict.prefix.oreDense', category: 'external-compat', reason: 'compat' },
       ],
       multiArgTemplates: [{ key: 'block.gt6ce.ore_hosted', en: '%1$s %2$s', zh: '%1$s%2$s', reason: '宿主矿石' }],
+      domainTemplates: [
+        { key: 'item.gt6ce.ingot.fuel', baseId: 'prefix-ingot', domain: 'fuel', en: '%s Brick', zh: '%s锭' },
+      ],
       excludedTemplates: [{ keys: ['item.gt6ce.electric_tool.empty'], reason: '电动工具' }],
       excludedTagParts: [{ keys: ['gt6ce.tag.part.aggregate'], reason: '非线缆/管道标签' }],
     };
@@ -690,6 +704,7 @@ describe('kb reconcile', () => {
         'oredict.prefix.blockOre',
         'oredict.prefix.oreDense',
         'block.gt6ce.ore_hosted',
+        'item.gt6ce.ingot.fuel',
         'item.gt6ce.electric_tool.empty',
         'gt6ce.tag.part.aggregate',
         'oredict.prefix.unaccountedKey',
@@ -697,10 +712,11 @@ describe('kb reconcile', () => {
       'glossary-test',
     );
     expect(report.counts).toEqual({
-      total: 8,
+      total: 9,
       coveredByGlossary: 1,
       excludedPrefixes: 3,
       multiArgTemplates: 1,
+      domainTemplates: 1,
       excludedTemplates: 1,
       excludedTagParts: 1,
       unaccounted: 1,
@@ -721,6 +737,15 @@ describe('kb reconcile', () => {
     );
     expect(dupReport.duplicatedKeys).toEqual(['oredict.prefix.alloy']);
     expect(dupReport.counts.duplicatedKeys).toBe(1);
+
+    const badDomainReport = validateKnowledgeBase([], emptyDerivations, terms, {
+      ...glossaryDeriv,
+      domainTemplates: [
+        { key: 'item.gt6ce.dust.wood', baseId: 'prefix-missing', domain: 'wood', en: '%s Pulp', zh: '%s锯末、粉' },
+      ],
+    });
+    expect(badDomainReport.errors.some((issue) => issue.code === 'glossary-derivation.dangling-base-id')).toBe(true);
+    expect(badDomainReport.errors.some((issue) => issue.code === 'zh.forbidden-separator')).toBe(true);
   });
 });
 
@@ -904,6 +929,15 @@ describe('kb render-md', () => {
         version: 1,
         excludedPrefixes: [{ key: 'oredict.prefix.oreDense', category: 'external-compat', reason: '外部兼容' }],
         multiArgTemplates: [{ key: 'block.gt6ce.ore_hosted', en: '%1$s %2$s', zh: '%1$s%2$s', reason: '宿主矿石' }],
+        domainTemplates: [
+          {
+            key: 'block.gt6ce.ore_small.native',
+            baseId: 'prefix-ore-small',
+            domain: 'native',
+            en: 'Small Native %s Ore',
+            zh: '贫瘠原生%s矿石',
+          },
+        ],
         excludedTemplates: [{ keys: ['item.gt6ce.electric_tool.empty'], reason: '电动工具' }],
         excludedTagParts: [{ keys: ['gt6ce.tag.part.aggregate'], reason: '非线缆/管道标签' }],
       },
@@ -917,6 +951,7 @@ describe('kb render-md', () => {
     expect(docs['glossary.md']).toContain('[OP.java]');
     expect(docs['derivations.md']).toContain('glossary-derivations');
     expect(docs['derivations.md']).toContain('`block.gt6ce.ore_hosted`');
+    expect(docs['derivations.md']).toContain('`block.gt6ce.ore_small.native`');
   });
 
   it('Unicode 风险检测可识别非 BMP、BMP 新增汉字区与扩展 A', () => {

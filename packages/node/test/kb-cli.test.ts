@@ -107,8 +107,12 @@ describe('kb cli reconcile --gt6ce 路径解析', () => {
           langFile,
           JSON.stringify({
             'material.gt6ce.proustite': 'Proustite',
+            'material.gt6ce.pyrite.ore': 'Gold',
+            'material.gt6ce.talc.ore': 'Soapstone',
             'oredict.prefix.ingot': 'Ingot',
             'block.gt6ce.ore_hosted': '%1$s %2$s',
+            'block.gt6ce.ore_hosted.netherrack': 'Nether %2$s',
+            'item.gt6ce.dust.wood': '%s Pulp',
             'tooltip.gt6ce.pipe.stepsize': 'Routing Step Size: %s',
           }),
           'utf8',
