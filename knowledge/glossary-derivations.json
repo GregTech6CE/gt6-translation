@@ -1,0 +1,1608 @@
+{
+  "version": 1,
+  "description": "阶段二规则术语排除表与多参数模板配置：逐键登记 OP 未使用/历史残留/外模组兼容前缀，分组登记 GT6CE 多参数复合模板、非前缀包装模板与非线缆/管道部件标签，配合 knowledge/glossary.jsonl 实现 GT6（481 键）与 GT6CE（434 键）100% 键守恒对账。",
+  "excludedPrefixes": [
+    {
+      "key": "oredict.prefix.alloy",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L544"
+    },
+    {
+      "key": "oredict.prefix.armor",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L289"
+    },
+    {
+      "key": "oredict.prefix.armorBoots",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L288"
+    },
+    {
+      "key": "oredict.prefix.armorChestplate",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L286"
+    },
+    {
+      "key": "oredict.prefix.armorHelmet",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L285"
+    },
+    {
+      "key": "oredict.prefix.armorLeggings",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L287"
+    },
+    {
+      "key": "oredict.prefix.arrow",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L283"
+    },
+    {
+      "key": "oredict.prefix.bamboo",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L499"
+    },
+    {
+      "key": "oredict.prefix.bar",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L562"
+    },
+    {
+      "key": "oredict.prefix.bars",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L561"
+    },
+    {
+      "key": "oredict.prefix.bauble",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L450"
+    },
+    {
+      "key": "oredict.prefix.beach",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L482"
+    },
+    {
+      "key": "oredict.prefix.beam",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L393"
+    },
+    {
+      "key": "oredict.prefix.beans",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L542"
+    },
+    {
+      "key": "oredict.prefix.bee",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L456"
+    },
+    {
+      "key": "oredict.prefix.berrybush",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L505"
+    },
+    {
+      "key": "oredict.prefix.bit",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L526"
+    },
+    {
+      "key": "oredict.prefix.blade",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L522"
+    },
+    {
+      "key": "oredict.prefix.block",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L372"
+    },
+    {
+      "key": "oredict.prefix.blockBamboo",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L368"
+    },
+    {
+      "key": "oredict.prefix.blockGlass",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L369"
+    },
+    {
+      "key": "oredict.prefix.blockOre",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 blockRaw 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "blockRaw",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L345"
+    },
+    {
+      "key": "oredict.prefix.blockWool",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L370"
+    },
+    {
+      "key": "oredict.prefix.block_",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L371"
+    },
+    {
+      "key": "oredict.prefix.book",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L412"
+    },
+    {
+      "key": "oredict.prefix.bottle",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L229"
+    },
+    {
+      "key": "oredict.prefix.bowl",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L525"
+    },
+    {
+      "key": "oredict.prefix.brick",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L466"
+    },
+    {
+      "key": "oredict.prefix.bucket",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L228"
+    },
+    {
+      "key": "oredict.prefix.bud",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L497"
+    },
+    {
+      "key": "oredict.prefix.cable",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例（注：社区版通用模板键 item.gt6ce.cable 已独立建档为 prefix-cable-generic，不重复认领本死键）",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L476"
+    },
+    {
+      "key": "oredict.prefix.cactus",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L496"
+    },
+    {
+      "key": "oredict.prefix.capcellcon",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L293"
+    },
+    {
+      "key": "oredict.prefix.capsule",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L230"
+    },
+    {
+      "key": "oredict.prefix.cell",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L227"
+    },
+    {
+      "key": "oredict.prefix.chest",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L530"
+    },
+    {
+      "key": "oredict.prefix.chipset",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L556"
+    },
+    {
+      "key": "oredict.prefix.cleanGravel",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L151"
+    },
+    {
+      "key": "oredict.prefix.cloth",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L441"
+    },
+    {
+      "key": "oredict.prefix.clump",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L143"
+    },
+    {
+      "key": "oredict.prefix.cobblestone",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L405"
+    },
+    {
+      "key": "oredict.prefix.coin",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L473"
+    },
+    {
+      "key": "oredict.prefix.component",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L477"
+    },
+    {
+      "key": "oredict.prefix.compressedCobblestone",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L362"
+    },
+    {
+      "key": "oredict.prefix.compressedDirt",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L364"
+    },
+    {
+      "key": "oredict.prefix.compressedGravel",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L365"
+    },
+    {
+      "key": "oredict.prefix.compressedSand",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L366"
+    },
+    {
+      "key": "oredict.prefix.compressedStone",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L363"
+    },
+    {
+      "key": "oredict.prefix.cones",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L500"
+    },
+    {
+      "key": "oredict.prefix.consumable",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L501"
+    },
+    {
+      "key": "oredict.prefix.cooking",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L545"
+    },
+    {
+      "key": "oredict.prefix.coral",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L512"
+    },
+    {
+      "key": "oredict.prefix.craft",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L383"
+    },
+    {
+      "key": "oredict.prefix.crafting",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L382"
+    },
+    {
+      "key": "oredict.prefix.craftingTool",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L381"
+    },
+    {
+      "key": "oredict.prefix.crateGt64Ore",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 crateGt64Raw 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "crateGt64Raw",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L338"
+    },
+    {
+      "key": "oredict.prefix.crateGtOre",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 crateGtRaw 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "crateGtRaw",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L332"
+    },
+    {
+      "key": "oredict.prefix.crop",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L471"
+    },
+    {
+      "key": "oredict.prefix.crystal",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L185"
+    },
+    {
+      "key": "oredict.prefix.crystalPure",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L184"
+    },
+    {
+      "key": "oredict.prefix.crystalline",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L149"
+    },
+    {
+      "key": "oredict.prefix.denseore",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 oreDense 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "oreDense",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L124"
+    },
+    {
+      "key": "oredict.prefix.desert",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L479"
+    },
+    {
+      "key": "oredict.prefix.dinosaur",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L448"
+    },
+    {
+      "key": "oredict.prefix.dirt",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L458"
+    },
+    {
+      "key": "oredict.prefix.dirtyGravel",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L152"
+    },
+    {
+      "key": "oredict.prefix.door",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L548"
+    },
+    {
+      "key": "oredict.prefix.drop",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L463"
+    },
+    {
+      "key": "oredict.prefix.dustDirty",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 dustImpure 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "dustImpure",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L158"
+    },
+    {
+      "key": "oredict.prefix.dustPure",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L159"
+    },
+    {
+      "key": "oredict.prefix.dustRefined",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L160"
+    },
+    {
+      "key": "oredict.prefix.dye",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L414"
+    },
+    {
+      "key": "oredict.prefix.dyeCeramic",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L416"
+    },
+    {
+      "key": "oredict.prefix.dyeMixable",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L415"
+    },
+    {
+      "key": "oredict.prefix.element",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L517"
+    },
+    {
+      "key": "oredict.prefix.elven",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L550"
+    },
+    {
+      "key": "oredict.prefix.epiphyte",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L486"
+    },
+    {
+      "key": "oredict.prefix.essence",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L543"
+    },
+    {
+      "key": "oredict.prefix.fabric",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L442"
+    },
+    {
+      "key": "oredict.prefix.fence",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L387"
+    },
+    {
+      "key": "oredict.prefix.fern",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L493"
+    },
+    {
+      "key": "oredict.prefix.fertilizer",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L529"
+    },
+    {
+      "key": "oredict.prefix.floating",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L491"
+    },
+    {
+      "key": "oredict.prefix.flower",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L513"
+    },
+    {
+      "key": "oredict.prefix.food",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L510"
+    },
+    {
+      "key": "oredict.prefix.forest",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L483"
+    },
+    {
+      "key": "oredict.prefix.fuel",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L464"
+    },
+    {
+      "key": "oredict.prefix.fungus",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L495"
+    },
+    {
+      "key": "oredict.prefix.ganys",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L554"
+    },
+    {
+      "key": "oredict.prefix.gate",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L546"
+    },
+    {
+      "key": "oredict.prefix.gemOre",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L179"
+    },
+    {
+      "key": "oredict.prefix.gemPolished",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L182"
+    },
+    {
+      "key": "oredict.prefix.gemRaw",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L180"
+    },
+    {
+      "key": "oredict.prefix.gemUncut",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L181"
+    },
+    {
+      "key": "oredict.prefix.glass",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L377"
+    },
+    {
+      "key": "oredict.prefix.glowstone",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L541"
+    },
+    {
+      "key": "oredict.prefix.grafter",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L451"
+    },
+    {
+      "key": "oredict.prefix.grass",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L459"
+    },
+    {
+      "key": "oredict.prefix.gravel",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L460"
+    },
+    {
+      "key": "oredict.prefix.ground",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L475"
+    },
+    {
+      "key": "oredict.prefix.handle",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L521"
+    },
+    {
+      "key": "oredict.prefix.hanging",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L490"
+    },
+    {
+      "key": "oredict.prefix.head",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L523"
+    },
+    {
+      "key": "oredict.prefix.immersed",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L498"
+    },
+    {
+      "key": "oredict.prefix.ingotQuad",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 ingotQuadruple 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "ingotQuadruple",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L163"
+    },
+    {
+      "key": "oredict.prefix.item",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L375"
+    },
+    {
+      "key": "oredict.prefix.itemDust",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 dust 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "dust",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L154"
+    },
+    {
+      "key": "oredict.prefix.item_",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L374"
+    },
+    {
+      "key": "oredict.prefix.jungle",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L480"
+    },
+    {
+      "key": "oredict.prefix.junk",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L455"
+    },
+    {
+      "key": "oredict.prefix.ladder",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L547"
+    },
+    {
+      "key": "oredict.prefix.lamp",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L440"
+    },
+    {
+      "key": "oredict.prefix.leaf",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L503"
+    },
+    {
+      "key": "oredict.prefix.leafy",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L502"
+    },
+    {
+      "key": "oredict.prefix.leaves",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 treeLeaves 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "treeLeaves",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L390"
+    },
+    {
+      "key": "oredict.prefix.liquid",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L555"
+    },
+    {
+      "key": "oredict.prefix.list",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L509"
+    },
+    {
+      "key": "oredict.prefix.log",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L392"
+    },
+    {
+      "key": "oredict.prefix.lumar",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L474"
+    },
+    {
+      "key": "oredict.prefix.lump",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L558"
+    },
+    {
+      "key": "oredict.prefix.mana",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L534"
+    },
+    {
+      "key": "oredict.prefix.material",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L515"
+    },
+    {
+      "key": "oredict.prefix.mffs",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L552"
+    },
+    {
+      "key": "oredict.prefix.molecule",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L518"
+    },
+    {
+      "key": "oredict.prefix.motor",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L524"
+    },
+    {
+      "key": "oredict.prefix.mountain",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L484"
+    },
+    {
+      "key": "oredict.prefix.mushroom",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L461"
+    },
+    {
+      "key": "oredict.prefix.mystic",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L533"
+    },
+    {
+      "key": "oredict.prefix.obsidian",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L540"
+    },
+    {
+      "key": "oredict.prefix.ocean",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L489"
+    },
+    {
+      "key": "oredict.prefix.orb",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L520"
+    },
+    {
+      "key": "oredict.prefix.oreDense",
+      "category": "external-compat",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L124",
+      "reason": "外模组品位矿前缀（Dense-Ores/TFC/Railcraft），原版零实例；#67 #P2-25 裁定整体迁入 external-compat 排除表。"
+    },
+    {
+      "key": "oredict.prefix.oreGem",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 ore 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "ore",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L55"
+    },
+    {
+      "key": "oredict.prefix.oreNormal",
+      "category": "external-compat",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L129",
+      "reason": "外模组品位矿前缀（Dense-Ores/TFC/Railcraft），原版零实例；#67 #P2-25 裁定整体迁入 external-compat 排除表。"
+    },
+    {
+      "key": "oredict.prefix.orePoor",
+      "category": "external-compat",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L131",
+      "reason": "外模组品位矿前缀（Dense-Ores/TFC/Railcraft），原版零实例；#67 #P2-25 裁定整体迁入 external-compat 排除表。"
+    },
+    {
+      "key": "oredict.prefix.oreRich",
+      "category": "external-compat",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L128",
+      "reason": "外模组品位矿前缀（Dense-Ores/TFC/Railcraft），原版零实例；#67 #P2-25 裁定整体迁入 external-compat 排除表。"
+    },
+    {
+      "key": "oredict.prefix.oreberry",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L354"
+    },
+    {
+      "key": "oredict.prefix.orebush",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L353"
+    },
+    {
+      "key": "oredict.prefix.paneGlass",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L378"
+    },
+    {
+      "key": "oredict.prefix.panel",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L465"
+    },
+    {
+      "key": "oredict.prefix.paper",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L413"
+    },
+    {
+      "key": "oredict.prefix.part",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L444"
+    },
+    {
+      "key": "oredict.prefix.pearl",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L537"
+    },
+    {
+      "key": "oredict.prefix.pebbles",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L146"
+    },
+    {
+      "key": "oredict.prefix.pellet",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L559"
+    },
+    {
+      "key": "oredict.prefix.petal",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L536"
+    },
+    {
+      "key": "oredict.prefix.plains",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L485"
+    },
+    {
+      "key": "oredict.prefix.plank",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L394"
+    },
+    {
+      "key": "oredict.prefix.plant",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L472"
+    },
+    {
+      "key": "oredict.prefix.plasma",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L516"
+    },
+    {
+      "key": "oredict.prefix.plateQuad",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 plateQuadruple 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "plateQuadruple",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L193"
+    },
+    {
+      "key": "oredict.prefix.plateSteamcraft",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L190"
+    },
+    {
+      "key": "oredict.prefix.plating",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L447"
+    },
+    {
+      "key": "oredict.prefix.pole",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L478"
+    },
+    {
+      "key": "oredict.prefix.powder",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L538"
+    },
+    {
+      "key": "oredict.prefix.projred",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L553"
+    },
+    {
+      "key": "oredict.prefix.pulp",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 dust 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "dust",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L154"
+    },
+    {
+      "key": "oredict.prefix.quartz",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L443"
+    },
+    {
+      "key": "oredict.prefix.raw",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L531"
+    },
+    {
+      "key": "oredict.prefix.rawOreChunk",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L142"
+    },
+    {
+      "key": "oredict.prefix.reactor",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L551"
+    },
+    {
+      "key": "oredict.prefix.record",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L408"
+    },
+    {
+      "key": "oredict.prefix.reduced",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L150"
+    },
+    {
+      "key": "oredict.prefix.reed",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L468"
+    },
+    {
+      "key": "oredict.prefix.river",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L488"
+    },
+    {
+      "key": "oredict.prefix.rod",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L457"
+    },
+    {
+      "key": "oredict.prefix.rubble",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L147"
+    },
+    {
+      "key": "oredict.prefix.rune",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L535"
+    },
+    {
+      "key": "oredict.prefix.sand",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L438"
+    },
+    {
+      "key": "oredict.prefix.sapling",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 treeSapling 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "treeSapling",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L389"
+    },
+    {
+      "key": "oredict.prefix.savanna",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L481"
+    },
+    {
+      "key": "oredict.prefix.scoop",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L452"
+    },
+    {
+      "key": "oredict.prefix.scraps",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L409"
+    },
+    {
+      "key": "oredict.prefix.seed",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L467"
+    },
+    {
+      "key": "oredict.prefix.shard",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L437"
+    },
+    {
+      "key": "oredict.prefix.shears",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L527"
+    },
+    {
+      "key": "oredict.prefix.sheetDouble",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L469"
+    },
+    {
+      "key": "oredict.prefix.shrub",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L504"
+    },
+    {
+      "key": "oredict.prefix.skull",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L446"
+    },
+    {
+      "key": "oredict.prefix.slab",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L385"
+    },
+    {
+      "key": "oredict.prefix.soulsand",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L539"
+    },
+    {
+      "key": "oredict.prefix.stainedClay",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L379"
+    },
+    {
+      "key": "oredict.prefix.stainedGlass",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L532"
+    },
+    {
+      "key": "oredict.prefix.stair",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L386"
+    },
+    {
+      "key": "oredict.prefix.stoneBrick",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 stoneBricks 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "stoneBricks",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L400"
+    },
+    {
+      "key": "oredict.prefix.stoneBricks",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L400"
+    },
+    {
+      "key": "oredict.prefix.stoneBricksMossy",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 stoneMossyBricks 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "stoneMossyBricks",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L398"
+    },
+    {
+      "key": "oredict.prefix.stoneChiseled",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L402"
+    },
+    {
+      "key": "oredict.prefix.stoneCobble",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L396"
+    },
+    {
+      "key": "oredict.prefix.stoneCracked",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L401"
+    },
+    {
+      "key": "oredict.prefix.stoneMossy",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L399"
+    },
+    {
+      "key": "oredict.prefix.stoneMossyBricks",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L398"
+    },
+    {
+      "key": "oredict.prefix.stonePolished",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L403"
+    },
+    {
+      "key": "oredict.prefix.stoneSmooth",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L397"
+    },
+    {
+      "key": "oredict.prefix.stonebrick",
+      "category": "orphan-legacy",
+      "reason": "非 OP 主字段，系 stoneBricks 的 addIdenticalNames 别名残留死键（零物品实例）",
+      "aliasOf": "stoneBricks",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L400"
+    },
+    {
+      "key": "oredict.prefix.storage",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L514"
+    },
+    {
+      "key": "oredict.prefix.tiny",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L560"
+    },
+    {
+      "key": "oredict.prefix.tome",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L454"
+    },
+    {
+      "key": "oredict.prefix.tool",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L276"
+    },
+    {
+      "key": "oredict.prefix.toolAxe",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L273"
+    },
+    {
+      "key": "oredict.prefix.toolHoe",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L274"
+    },
+    {
+      "key": "oredict.prefix.toolPickaxe",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L271"
+    },
+    {
+      "key": "oredict.prefix.toolShears",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L275"
+    },
+    {
+      "key": "oredict.prefix.toolShovel",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L272"
+    },
+    {
+      "key": "oredict.prefix.toolSword",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L270"
+    },
+    {
+      "key": "oredict.prefix.torch",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L445"
+    },
+    {
+      "key": "oredict.prefix.trapdoor",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L549"
+    },
+    {
+      "key": "oredict.prefix.travelgear",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L449"
+    },
+    {
+      "key": "oredict.prefix.tree",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L391"
+    },
+    {
+      "key": "oredict.prefix.treeLeaves",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L390"
+    },
+    {
+      "key": "oredict.prefix.treeSapling",
+      "category": "external-compat",
+      "reason": "OP 兼容监听前缀，零原版物品实例且未被社区版形态模板或标签纳管",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L389"
+    },
+    {
+      "key": "oredict.prefix.tube",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L508"
+    },
+    {
+      "key": "oredict.prefix.turbine",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L528"
+    },
+    {
+      "key": "oredict.prefix.vine",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L494"
+    },
+    {
+      "key": "oredict.prefix.wafer",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L519"
+    },
+    {
+      "key": "oredict.prefix.wall",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L507"
+    },
+    {
+      "key": "oredict.prefix.water",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L487"
+    },
+    {
+      "key": "oredict.prefix.wax",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L506"
+    },
+    {
+      "key": "oredict.prefix.wetlands",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L492"
+    },
+    {
+      "key": "oredict.prefix.wire",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例（注：社区版通用模板键 item.gt6ce.wire 已独立建档为 prefix-wire-generic，不重复认领本死键）",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L439"
+    },
+    {
+      "key": "oredict.prefix.wood",
+      "category": "op-unused",
+      "reason": "OP 源码显式标记 PREFIX_UNUSED 且零原版物品实例",
+      "opRef": "https://github.com/GregTech6/gregtech6/blob/3703e40308c8c030763fd6297dea8b210d2a77b1/src/main/java/gregapi/data/OP.java#L462"
+    }
+  ],
+  "multiArgTemplates": [
+    {
+      "key": "block.gt6ce.ore_hosted",
+      "en": "%1$s %2$s",
+      "zh": "%1$s%2$s",
+      "reason": "GT6CE 双参数宿岩矿石拼接模板（宿主岩石 + 矿石形态），替代已移除的 block.gt6ce.ore_broken。"
+    },
+    {
+      "key": "block.gt6ce.stone",
+      "en": "%s %s",
+      "zh": "%s %s",
+      "reason": "GT6CE 双参数石料变体拼接模板（石材 + 方块变体），与 GT6 oredict.prefix.stone 语义解耦。"
+    },
+    {
+      "key": "item.gt6ce.colored_panel",
+      "en": "%1$s %2$s",
+      "zh": "%1$s %2$s",
+      "reason": "GT6CE 双参数染色面板拼接模板（颜色 + 面板类型），非单材料矿辞前缀。"
+    }
+  ],
+  "excludedTemplates": [
+    {
+      "keys": ["block.gt6ce.bookshelf_variant", "block.gt6ce.material_bush", "block.gt6ce.stone_slab"],
+      "reason": "非矿辞前缀方块变体包装键"
+    },
+    {
+      "keys": [
+        "item.gt6ce.electric_tool.named",
+        "item.gt6ce.tool.axe.named",
+        "item.gt6ce.tool.bending_cylinder.named",
+        "item.gt6ce.tool.branch_cutter.named",
+        "item.gt6ce.tool.builder_wand.named",
+        "item.gt6ce.tool.butchery_knife.named",
+        "item.gt6ce.tool.carbine.named",
+        "item.gt6ce.tool.chisel.named",
+        "item.gt6ce.tool.club.named",
+        "item.gt6ce.tool.construction_pick.named",
+        "item.gt6ce.tool.crowbar.named",
+        "item.gt6ce.tool.double_axe.named",
+        "item.gt6ce.tool.file.named",
+        "item.gt6ce.tool.flint_and_tinder.named",
+        "item.gt6ce.tool.gem_tipped_pickaxe.named",
+        "item.gt6ce.tool.hammer.named",
+        "item.gt6ce.tool.hand_drill.named",
+        "item.gt6ce.tool.hoe.named",
+        "item.gt6ce.tool.knife.named",
+        "item.gt6ce.tool.magnifying_glass.named",
+        "item.gt6ce.tool.monkey_wrench.named",
+        "item.gt6ce.tool.pickaxe.named",
+        "item.gt6ce.tool.pincers.named",
+        "item.gt6ce.tool.pistol.named",
+        "item.gt6ce.tool.plow.named",
+        "item.gt6ce.tool.plunger.named",
+        "item.gt6ce.tool.pocket_chisel.named",
+        "item.gt6ce.tool.pocket_file.named",
+        "item.gt6ce.tool.pocket_knife.named",
+        "item.gt6ce.tool.pocket_multitool.named",
+        "item.gt6ce.tool.pocket_saw.named",
+        "item.gt6ce.tool.pocket_scissors.named",
+        "item.gt6ce.tool.pocket_screwdriver.named",
+        "item.gt6ce.tool.pocket_wire_cutter.named",
+        "item.gt6ce.tool.rifle.named",
+        "item.gt6ce.tool.rolling_pin.named",
+        "item.gt6ce.tool.saw.named",
+        "item.gt6ce.tool.scissors.named",
+        "item.gt6ce.tool.scoop.named",
+        "item.gt6ce.tool.screwdriver.named",
+        "item.gt6ce.tool.sense.named",
+        "item.gt6ce.tool.shovel.named",
+        "item.gt6ce.tool.small_bending_cylinder.named",
+        "item.gt6ce.tool.soft_hammer.named",
+        "item.gt6ce.tool.spade.named",
+        "item.gt6ce.tool.sword.named",
+        "item.gt6ce.tool.universal_spade.named",
+        "item.gt6ce.tool.wire_cutter.named",
+        "item.gt6ce.tool.wrench.named"
+      ],
+      "reason": "通用工具双占位命名拼接键（结尾为 named）"
+    },
+    {
+      "keys": ["item.gt6ce.material_panel"],
+      "reason": "通用双参数面板格式化键（非矿辞前缀）"
+    },
+    {
+      "keys": ["item.gt6ce.unit"],
+      "reason": "纯透传通用格式化键（无形态词）"
+    },
+    {
+      "keys": ["item.gt6ce.electric_tool.empty"],
+      "reason": "电动工具空壳状态包装键（非矿辞材料前缀）"
+    }
+  ],
+  "excludedTagParts": [
+    {
+      "keys": [
+        "gt6ce.tag.part.any_copper_dense_plate",
+        "gt6ce.tag.part.any_copper_double_plate",
+        "gt6ce.tag.part.any_diamond_dust",
+        "gt6ce.tag.part.any_fe_curved_plate",
+        "gt6ce.tag.part.any_fe_long_rod",
+        "gt6ce.tag.part.any_fe_plate",
+        "gt6ce.tag.part.any_fe_rod",
+        "gt6ce.tag.part.any_iron_double_plate",
+        "gt6ce.tag.part.any_iron_fine_wire",
+        "gt6ce.tag.part.any_iron_gear",
+        "gt6ce.tag.part.any_iron_long_rod",
+        "gt6ce.tag.part.any_iron_pickaxe_head",
+        "gt6ce.tag.part.any_iron_plate",
+        "gt6ce.tag.part.any_iron_raw_pickaxe_head",
+        "gt6ce.tag.part.any_iron_rod",
+        "gt6ce.tag.part.any_iron_screw",
+        "gt6ce.tag.part.any_phosphorus_dust",
+        "gt6ce.tag.part.any_phosphorus_dust_small",
+        "gt6ce.tag.part.any_plastic_curved_plate",
+        "gt6ce.tag.part.any_plastic_foil",
+        "gt6ce.tag.part.any_rubber_foil",
+        "gt6ce.tag.part.any_rubber_hammer_head",
+        "gt6ce.tag.part.any_rubber_plate",
+        "gt6ce.tag.part.any_silicon_gem_plate",
+        "gt6ce.tag.part.any_steel_bolt",
+        "gt6ce.tag.part.any_steel_rod",
+        "gt6ce.tag.part.any_tungsten_foil",
+        "gt6ce.tag.part.any_wood_bolt",
+        "gt6ce.tag.part.ash_dust_blocks",
+        "gt6ce.tag.part.ash_dusts",
+        "gt6ce.tag.part.calcite_dust_blocks",
+        "gt6ce.tag.part.calcite_dusts",
+        "gt6ce.tag.part.stone_dusts",
+        "gt6ce.tag.part.storage_blocks",
+        "gt6ce.tag.part.tiny_plastic_plates"
+      ],
+      "reason": "特定材料/任意聚合部件标签（如 any_*、*_dusts、*_plates 等，非通用线缆/管道形态前缀）"
+    },
+    {
+      "keys": ["gt6ce.tag.part.ore_deepslate", "gt6ce.tag.part.ore_dense", "gt6ce.tag.part.ore_netherrack"],
+      "reason": "矿石/储存块等通用分类部件标签（对应具体形态已由前缀记录或 form 模板覆盖）"
+    },
+    {
+      "keys": [
+        "gt6ce.tag.part.ammunition",
+        "gt6ce.tag.part.bee_combs",
+        "gt6ce.tag.part.black",
+        "gt6ce.tag.part.blade",
+        "gt6ce.tag.part.blue",
+        "gt6ce.tag.part.book_binding",
+        "gt6ce.tag.part.brown",
+        "gt6ce.tag.part.bumble_hives",
+        "gt6ce.tag.part.circuits_tier_0_plus",
+        "gt6ce.tag.part.circuits_tier_1_plus",
+        "gt6ce.tag.part.circuits_tier_2_plus",
+        "gt6ce.tag.part.circuits_tier_3_plus",
+        "gt6ce.tag.part.circuits_tier_4_plus",
+        "gt6ce.tag.part.circuits_tier_5_plus",
+        "gt6ce.tag.part.circuits_tier_6_plus",
+        "gt6ce.tag.part.circuits_tier_7_plus",
+        "gt6ce.tag.part.circuits_tier_8_plus",
+        "gt6ce.tag.part.circuits_tier_9_plus",
+        "gt6ce.tag.part.clay_balls",
+        "gt6ce.tag.part.convertible_wooden_rods",
+        "gt6ce.tag.part.cooking_oils",
+        "gt6ce.tag.part.crafting_firestarters",
+        "gt6ce.tag.part.crafting_hardened_clay",
+        "gt6ce.tag.part.crafting_tools",
+        "gt6ce.tag.part.crates",
+        "gt6ce.tag.part.cropananas",
+        "gt6ce.tag.part.cropappledarkred",
+        "gt6ce.tag.part.cropapplegreen",
+        "gt6ce.tag.part.cropapplered",
+        "gt6ce.tag.part.cropappleyellow",
+        "gt6ce.tag.part.cropbanana",
+        "gt6ce.tag.part.cropcarrot",
+        "gt6ce.tag.part.cropcucumber",
+        "gt6ce.tag.part.croplemon",
+        "gt6ce.tag.part.croponion",
+        "gt6ce.tag.part.croppickle",
+        "gt6ce.tag.part.croppotato",
+        "gt6ce.tag.part.crops",
+        "gt6ce.tag.part.croptomato",
+        "gt6ce.tag.part.crossbred",
+        "gt6ce.tag.part.cyan",
+        "gt6ce.tag.part.digger",
+        "gt6ce.tag.part.drill",
+        "gt6ce.tag.part.dyes",
+        "gt6ce.tag.part.enchantable",
+        "gt6ce.tag.part.ev",
+        "gt6ce.tag.part.feathers",
+        "gt6ce.tag.part.fiery",
+        "gt6ce.tag.part.food",
+        "gt6ce.tag.part.foodabyssaldough",
+        "gt6ce.tag.part.foodbaconcooked",
+        "gt6ce.tag.part.foodbarbecuesauce",
+        "gt6ce.tag.part.foodboiledegg",
+        "gt6ce.tag.part.foodcheese",
+        "gt6ce.tag.part.foodchocolatedough",
+        "gt6ce.tag.part.foodchum",
+        "gt6ce.tag.part.fooddough",
+        "gt6ce.tag.part.foodhamcooked",
+        "gt6ce.tag.part.foodhamraw",
+        "gt6ce.tag.part.foodheavycream",
+        "gt6ce.tag.part.foodketchup",
+        "gt6ce.tag.part.foodpickles",
+        "gt6ce.tag.part.foodribcooked",
+        "gt6ce.tag.part.foodsugardough",
+        "gt6ce.tag.part.glass_colorless",
+        "gt6ce.tag.part.gray",
+        "gt6ce.tag.part.green",
+        "gt6ce.tag.part.hazmat_bio",
+        "gt6ce.tag.part.hazmat_chem",
+        "gt6ce.tag.part.hazmat_electric",
+        "gt6ce.tag.part.hazmat_frost",
+        "gt6ce.tag.part.hazmat_gas",
+        "gt6ce.tag.part.hazmat_heat",
+        "gt6ce.tag.part.hazmat_insect",
+        "gt6ce.tag.part.hv",
+        "gt6ce.tag.part.integrated_circuits",
+        "gt6ce.tag.part.leathers",
+        "gt6ce.tag.part.light_blue",
+        "gt6ce.tag.part.light_gray",
+        "gt6ce.tag.part.lime",
+        "gt6ce.tag.part.lubricants",
+        "gt6ce.tag.part.lv",
+        "gt6ce.tag.part.magenta",
+        "gt6ce.tag.part.material",
+        "gt6ce.tag.part.mushrooms",
+        "gt6ce.tag.part.mv",
+        "gt6ce.tag.part.orange",
+        "gt6ce.tag.part.pink",
+        "gt6ce.tag.part.planks",
+        "gt6ce.tag.part.plant_pot_mud",
+        "gt6ce.tag.part.purple",
+        "gt6ce.tag.part.quicksilver",
+        "gt6ce.tag.part.radiation_protection",
+        "gt6ce.tag.part.raw_materials",
+        "gt6ce.tag.part.rechargeable_batteries",
+        "gt6ce.tag.part.red",
+        "gt6ce.tag.part.saplings",
+        "gt6ce.tag.part.sawaxe",
+        "gt6ce.tag.part.shears",
+        "gt6ce.tag.part.sticks_plastic",
+        "gt6ce.tag.part.sticks_wood",
+        "gt6ce.tag.part.stripped_logs",
+        "gt6ce.tag.part.ulv",
+        "gt6ce.tag.part.usb_cables_tier_1_plus",
+        "gt6ce.tag.part.usb_cables_tier_2_plus",
+        "gt6ce.tag.part.usb_cables_tier_3_plus",
+        "gt6ce.tag.part.usb_cables_tier_4_plus",
+        "gt6ce.tag.part.usb_sticks_tier_1_plus",
+        "gt6ce.tag.part.usb_sticks_tier_2_plus",
+        "gt6ce.tag.part.usb_sticks_tier_3_plus",
+        "gt6ce.tag.part.usb_sticks_tier_4_plus",
+        "gt6ce.tag.part.vegetable_oils",
+        "gt6ce.tag.part.white",
+        "gt6ce.tag.part.wood_treatment_oils",
+        "gt6ce.tag.part.wooden_chests",
+        "gt6ce.tag.part.wooden_planks",
+        "gt6ce.tag.part.wooden_slabs",
+        "gt6ce.tag.part.yellow"
+      ],
+      "reason": "其他非线缆/管道分类部件标签（工具、染料、耗材、建筑/配方聚合标签等）"
+    }
+  ]
+}
