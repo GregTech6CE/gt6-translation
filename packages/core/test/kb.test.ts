@@ -4,10 +4,12 @@ import {
   detectUnicodeRisks,
   extractGt6GlossaryTargetKeys,
   extractGt6ceGlossaryTargetKeys,
+  extractJavaPlaceholders,
   formatComposition,
   formatSymbol,
   glossaryDerivationsSchema,
   glossaryRecordSchema,
+  isExactGt6ceSyncMatch,
   materialDerivationsSchema,
   materialRecordSchema,
   parseJsonl,
@@ -16,6 +18,9 @@ import {
   reconcileGlossaryKeys,
   reconcileMaterialKeys,
   renderMaterialsMarkdown,
+  renderSyncGt6ceReport,
+  syncGt6ceLang,
+  validateJavaPlaceholderParity,
   validateKnowledgeBase,
   type GlossaryDerivationsConfig,
   type GlossaryRecord,
@@ -958,5 +963,198 @@ describe('kb render-md', () => {
     expect(detectUnicodeRisks('铁').length).toBe(0);
     expect(detectUnicodeRisks('鿬')[0]?.level).toBe('high');
     expect(detectUnicodeRisks('䥑')[0]?.level).toBe('medium');
+  });
+});
+
+describe('kb sync-gt6ce', () => {
+  it('按 en_us.json 排序裁剪死键，叠加材料/显式词槽/自动去重词槽/术语/域与多参模板，并保留 oredict 遮罩', () => {
+    const kb = knowledgeBase(
+      [
+        material({
+          id: 'hematite',
+          keys: { gt6ce: ['material.gt6ce.fe2o3', 'material.gt6ce.hematite'] },
+          en: { canonical: 'Hematite' },
+          zh: { canonical: '赤铁矿' },
+          category: 'mineral',
+          targets: { numericId: 9104, gt6ce: 'active' },
+        }),
+        material({
+          id: 'pyrite',
+          keys: { gt6ce: ['material.gt6ce.pyrite'] },
+          en: { canonical: 'Pyrite' },
+          zh: { canonical: '黄铁矿' },
+          category: 'mineral',
+          targets: { numericId: 9125, gt6ce: 'active' },
+        }),
+        material({
+          id: 'gold',
+          keys: { gt6ce: ['material.gt6ce.gold', 'material.gt6ce.pyrite.ore'] },
+          en: { canonical: 'Gold' },
+          zh: { canonical: '金' },
+          category: 'element',
+          targets: { numericId: 79, gt6ce: 'active' },
+        }),
+        material({
+          id: 'magnesite',
+          keys: {
+            gt6ce: ['material.gt6ce.magnesiumcarbonate.ore', 'material.gt6ce.magnesiumcarbonate.rock'],
+          },
+          en: { canonical: 'Magnesite' },
+          zh: { canonical: '菱镁矿' },
+          category: 'mineral',
+          targets: { numericId: 9119, gt6ce: 'active' },
+        }),
+        material({
+          id: 'titanrock',
+          keys: { gt6ce: ['material.gt6ce.titanrock'] },
+          en: { canonical: 'Titan' },
+          zh: { canonical: '土卫六岩石' },
+          category: 'rock',
+          targets: { numericId: 9261, gt6ce: 'active' },
+        }),
+        material({
+          id: 'adamite',
+          keys: { gt6ce: ['material.gt6ce.adamite'] },
+          en: { canonical: 'Adamite' },
+          zh: { canonical: '水砷锌矿' },
+          category: 'mineral',
+          targets: { gt6ce: 'active' },
+        }),
+      ],
+      [
+        glossary({
+          id: 'prefix-cable-generic',
+          admission: 'manual:#66',
+          domain: 'prefix',
+          keys: { gt6ce: ['item.gt6ce.cable'] },
+          en: { canonical: 'Generic Cables' },
+          zh: { canonical: '线缆' },
+          pattern: { en: '{mat} {n}x Cable', zh: '{n}x{mat}线缆' },
+        }),
+        glossary({
+          id: 'prefix-pipe-medium',
+          admission: 'manual:#66',
+          domain: 'prefix',
+          keys: { gt6ce: ['gt6ce.tag.part.pipe_medium'] },
+          en: { canonical: 'Medium Pipes' },
+          zh: { canonical: '中型管道' },
+          pattern: { en: 'Medium {mat} Pipe', zh: '{mat}管道' },
+        }),
+        glossary({
+          id: 'ui-pipe-stepsize',
+          admission: 'manual:#68',
+          domain: 'ui',
+          keys: { gt6ce: ['tooltip.gt6ce.pipe.stepsize'] },
+          en: { canonical: 'Stepsize' },
+          zh: { canonical: '阻力值' },
+        }),
+      ],
+      emptyDerivations,
+      {
+        version: 1,
+        excludedPrefixes: [],
+        multiArgTemplates: [
+          { key: 'block.gt6ce.ore_hosted.netherrack', en: 'Nether %2$s', zh: '%1$s%2$s', reason: '下界遮罩' },
+          { key: 'block.gt6ce.ore_hosted.sand', en: '%1$s %2$s', zh: '%2$s矿沙', reason: '沙宿岩' },
+        ],
+        domainTemplates: [
+          { key: 'item.gt6ce.dust.wood', baseId: 'prefix-dust', domain: 'wood', en: '%s Pulp', zh: '%s锯末' },
+        ],
+        excludedTemplates: [],
+        excludedTagParts: [],
+      },
+    );
+
+    const enUs = {
+      'static.keep': 'Keep Me',
+      'material.gt6ce.fe2o3': 'Hematite',
+      'material.gt6ce.hematite': 'Hematite',
+      'material.gt6ce.pyrite': 'Pyrite',
+      'material.gt6ce.pyrite.ore': 'Gold',
+      'material.gt6ce.magnesiumcarbonate.ore': 'Magnesite',
+      'material.gt6ce.magnesiumcarbonate.rock': 'Magnesite',
+      'material.gt6ce.titanrock': 'Titan',
+      'material.gt6ce.adamite': 'Adamite',
+      'item.gt6ce.cable': '%s %sx Cable',
+      'item.gt6ce.dust.wood': '%s Pulp',
+      'block.gt6ce.ore_hosted.netherrack': 'Nether %2$s',
+      'gt6ce.tag.part.pipe_medium': 'Fluid Pipe',
+      'tooltip.gt6ce.pipe.stepsize': 'Stepsize:',
+      'oredict.dustWheat': 'Flour',
+    };
+
+    const existingZh = {
+      'gt.multiitem.01.name': '历史死键',
+      'oredict.ingotIron': '历史冗余矿辞',
+      'static.keep': '保留我',
+      'material.gt6ce.hematite': '赤铁',
+      'material.gt6ce.fe2o3': '赤铁',
+      'material.gt6ce.pyrite': '黄铁',
+      'material.gt6ce.pyrite.ore': '金',
+      'material.gt6ce.magnesiumcarbonate.ore': '菱镁',
+      'material.gt6ce.magnesiumcarbonate.rock': '菱镁',
+      'material.gt6ce.titanrock': '土卫六',
+      'material.gt6ce.adamite': '水砷锌矿',
+      'item.gt6ce.cable': '%s %s倍电缆',
+      'item.gt6ce.dust.wood': '%s木屑',
+      'block.gt6ce.ore_hosted.netherrack': '%1$s%2$s',
+      'gt6ce.tag.part.pipe_medium': '流体管道',
+      'tooltip.gt6ce.pipe.stepsize': 'Stepsize:',
+      'oredict.dustWheat': '面粉',
+    };
+
+    const result = syncGt6ceLang(kb, enUs, existingZh);
+    expect(result.placeholderErrors).toEqual([]);
+    expect(result.missingOverlayMasks).toEqual([]);
+    expect(result.prunedKeys).toEqual(['gt.multiitem.01.name', 'oredict.ingotIron']);
+
+    expect(result.entries['static.keep']).toBe('保留我');
+    expect(result.entries['oredict.dustWheat']).toBe('面粉');
+    expect(result.entries['material.gt6ce.hematite']).toBe('赤铁矿');
+    expect(result.entries['material.gt6ce.fe2o3']).toBe('赤铁矿');
+    expect(result.entries['material.gt6ce.hematite.ore']).toBe('赤铁');
+    expect(result.entries['material.gt6ce.fe2o3.ore']).toBeUndefined();
+    expect(result.entries['material.gt6ce.adamite.ore']).toBeUndefined();
+    expect(result.entries['material.gt6ce.pyrite.ore']).toBe('金');
+    expect(result.entries['material.gt6ce.magnesiumcarbonate.ore']).toBe('菱镁');
+    expect(result.entries['material.gt6ce.magnesiumcarbonate.rock']).toBe('菱镁矿');
+    expect(result.entries['material.gt6ce.titanrock.rock']).toBe('土卫六');
+    expect(result.entries['item.gt6ce.cable']).toBe('%2$sx%1$s线缆');
+    expect(result.entries['item.gt6ce.dust.wood']).toBe('%s锯末');
+    expect(result.entries['gt6ce.tag.part.pipe_medium']).toBe('流体管道');
+    expect(result.entries['tooltip.gt6ce.pipe.stepsize']).toBe('阻力值：');
+    expect(result.entries['block.gt6ce.ore_hosted.sand']).toBe('%2$s矿沙');
+
+    expect(Object.keys(result.entries)).toEqual([
+      ...Object.keys(enUs),
+      'block.gt6ce.ore_hosted.sand',
+      'material.gt6ce.hematite.ore',
+      'material.gt6ce.titanrock.rock',
+    ]);
+
+    expect(isExactGt6ceSyncMatch(existingZh, result.entries)).toBe(false);
+    expect(isExactGt6ceSyncMatch(result.entries, result.entries)).toBe(true);
+    const secondPass = syncGt6ceLang(kb, enUs, result.entries);
+    expect(secondPass.prunedKeys).toEqual([]);
+    expect(secondPass.addedKeys).toEqual([]);
+    expect(secondPass.changes).toEqual([]);
+    expect(isExactGt6ceSyncMatch(result.entries, secondPass.entries)).toBe(true);
+
+    const report = renderSyncGt6ceReport(result, { enPath: 'en_us.json', zhPath: 'zh_cn.json' });
+    expect(report).toContain('裁剪死键分布');
+    expect(report).toContain('item.gt6ce.cable');
+  });
+
+  it('校验 Java 格式化占位符一致性（含 hosted-ore 子集规则与不匹配检出）', () => {
+    expect(extractJavaPlaceholders('%s %sx Cable')).toEqual(
+      new Map([
+        [1, 's'],
+        [2, 's'],
+      ]),
+    );
+    expect(validateJavaPlaceholderParity('item.gt6ce.cable', '%s %sx Cable', '%2$sx%1$s线缆')).toBeUndefined();
+    expect(validateJavaPlaceholderParity('item.gt6ce.cable', '%s %sx Cable', '%s线缆')).toBeDefined();
+    expect(validateJavaPlaceholderParity('block.gt6ce.ore_hosted.sand', 'Sand %2$s', '%2$s矿沙')).toBeUndefined();
+    expect(validateJavaPlaceholderParity('block.gt6ce.ore_hosted.sand', 'Sand %2$s', '%3$s矿沙')).toBeDefined();
   });
 });

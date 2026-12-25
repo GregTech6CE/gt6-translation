@@ -6,19 +6,22 @@
  * 语料键集合从 legacy `GregTech.lang` 与（可选的）GT6CE `en_us.json` 现读，因此对账结果反映当前检出。
  * 导出的 Markdown 只写到 `packages/node/dist/materials/`，不入库。
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import {
   extractGt6GlossaryTargetKeys,
   extractGt6ceGlossaryTargetKeys,
   formatComposition,
   formatSymbol,
+  isExactGt6ceSyncMatch,
   parseKnowledgeBase,
   parseLegacyLang,
   queryKnowledgeBase,
   reconcileGlossaryKeys,
   reconcileMaterialKeys,
   renderMaterialsMarkdown,
+  renderSyncGt6ceReport,
+  syncGt6ceLang,
   validateKnowledgeBase,
   type GlossaryDerivationsConfig,
   type GlossaryReconcileReport,
@@ -364,6 +367,149 @@ async function runRenderMd(args: readonly string[]): Promise<number> {
   return 0;
 }
 
+async function collectRegisteredMaterialIds(materialsDir: string): Promise<Set<string> | undefined> {
+  if (!(await pathExists(materialsDir))) return undefined;
+  const ids = new Set<string>();
+  const walk = async (dir: string): Promise<void> => {
+    const entries = await readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await walk(fullPath);
+        continue;
+      }
+      if (!entry.name.endsWith('.json') || entry.name === 'groups.json' || entry.name === 'index.json') {
+        continue;
+      }
+      const raw = JSON.parse(await readFile(fullPath, 'utf8')) as unknown;
+      const items = Array.isArray(raw)
+        ? raw
+        : raw !== null && typeof raw === 'object' && Array.isArray((raw as { materials?: unknown }).materials)
+          ? (raw as { materials: unknown[] }).materials
+          : [raw];
+      for (const item of items) {
+        if (item !== null && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string') {
+          ids.add((item as { name: string }).name.toLowerCase());
+        }
+      }
+    }
+  };
+  await walk(materialsDir);
+  return ids.size > 0 ? ids : undefined;
+}
+
+/**
+ * 解析 `kb sync-gt6ce` 的 `--en` / `--zh` 路径：
+ * - `--en` 未指定时按仓库根解析默认兄弟仓 `en_us.json`，显式传入时按 `cwd` 解析；
+ * - `--zh` 未指定时取 `--en` 同目录下的 `zh_cn.json`，显式传入时按 `cwd` 解析。
+ */
+export function resolveSyncGt6cePaths(
+  args: readonly string[],
+  cwd: string = process.cwd(),
+): {
+  enPath: string;
+  zhPath: string;
+  outPath?: string;
+  reportPath?: string;
+} {
+  const enOption = readOption(args, '--en');
+  const zhOption = readOption(args, '--zh');
+  const outOption = readOption(args, '--out');
+  const reportOption = readOption(args, '--report');
+  const enPath = resolveGt6ceLangPath(enOption, cwd);
+  const zhPath = zhOption === undefined ? join(dirname(enPath), 'zh_cn.json') : resolve(cwd, zhOption);
+  const outPath = outOption === undefined ? undefined : resolve(cwd, outOption);
+  const reportPath = reportOption === undefined ? undefined : resolve(cwd, reportOption);
+  return {
+    enPath,
+    zhPath,
+    ...(outPath !== undefined ? { outPath } : {}),
+    ...(reportPath !== undefined ? { reportPath } : {}),
+  };
+}
+
+async function runSyncGt6ce(args: readonly string[]): Promise<number> {
+  const writeMode = args.includes('--write');
+  const checkMode = args.includes('--check');
+  if (writeMode && checkMode) {
+    console.error('[kb] --write 与 --check 不能同时使用');
+    return 2;
+  }
+
+  const { enPath, zhPath, outPath, reportPath } = resolveSyncGt6cePaths(args);
+  if (!(await pathExists(enPath))) {
+    console.error(`[kb] 找不到 GT6CE 基线 en_us.json：${enPath}`);
+    return 1;
+  }
+  if (!(await pathExists(zhPath))) {
+    console.error(`[kb] 找不到 GT6CE 目标 zh_cn.json：${zhPath}`);
+    return 1;
+  }
+
+  const [{ knowledgeBase }, enRaw, zhRaw] = await Promise.all([
+    loadKnowledgeBase(),
+    readFile(enPath, 'utf8'),
+    readFile(zhPath, 'utf8'),
+  ]);
+  const enUs = JSON.parse(enRaw) as Record<string, string>;
+  const existingZh = JSON.parse(zhRaw) as Record<string, string>;
+  const materialsDir = resolve(dirname(enPath), '../../../gt6ce/materials');
+  const registeredMaterialIds = await collectRegisteredMaterialIds(materialsDir);
+
+  const result = syncGt6ceLang(
+    knowledgeBase,
+    enUs,
+    existingZh,
+    registeredMaterialIds === undefined ? {} : { registeredMaterialIds },
+  );
+  const { stats } = result;
+  console.log(
+    `[kb] sync-gt6ce：en ${stats.enCount}、旧 zh ${stats.existingZhCount} → 新 zh ${stats.syncedZhCount}、` +
+      `裁剪 ${stats.prunedCount}、新增 ${stats.addedCount}、变更 ${stats.changedCount}、` +
+      `locale-only（宿主 ${stats.localeOnlyHostedCount} / 词槽 ${stats.localeOnlySlotCount}）、` +
+      `占位符错误 ${stats.placeholderErrorCount}`,
+  );
+  for (const err of result.placeholderErrors.slice(0, 20)) {
+    console.error(`[kb]   占位符错误 ${err.key}: ${err.message}`);
+  }
+  for (const missingMask of result.missingOverlayMasks.slice(0, 20)) {
+    console.error(`[kb]   缺失 en_us 遮罩键 ${missingMask}`);
+  }
+
+  if (reportPath !== undefined) {
+    await mkdir(dirname(reportPath), { recursive: true });
+    await writeFile(reportPath, renderSyncGt6ceReport(result, { enPath, zhPath }), 'utf8');
+    console.log(`[kb] 写入报告 ${reportPath}`);
+  }
+
+  if (result.placeholderErrors.length > 0 || result.missingOverlayMasks.length > 0) {
+    return 1;
+  }
+
+  if (checkMode) {
+    const matched = isExactGt6ceSyncMatch(existingZh, result.entries);
+    if (!matched) {
+      console.error(
+        `[kb] sync-gt6ce --check 失败：zh_cn.json 与同步产物不一致（裁剪 ${stats.prunedCount}、新增 ${stats.addedCount}、变更 ${stats.changedCount}）`,
+      );
+      return 1;
+    }
+    console.log('[kb] sync-gt6ce --check 通过：零死键、零知识库漂移');
+    return 0;
+  }
+
+  if (writeMode || outPath !== undefined) {
+    const targetPath = outPath ?? zhPath;
+    const useCrlf = zhRaw.includes('\r\n');
+    const serialized = useCrlf ? result.json.replace(/\n/g, '\r\n') : result.json;
+    await mkdir(dirname(targetPath), { recursive: true });
+    await writeFile(targetPath, serialized, 'utf8');
+    console.log(`[kb] 写入 ${targetPath}`);
+  }
+
+  return 0;
+}
+
 function printUsage(): void {
   console.log(`用法：gt6tg kb <command> [options]
 
@@ -371,7 +517,9 @@ function printUsage(): void {
   validate [--strict]      schema、键、出处、排序与中文撞车门禁（--strict 零 warning）
   reconcile [--gt6ce <p>]  双端对账材料域与规则术语域（--gt6ce 按当前工作目录解析）
   query <term> [--json]    按 id/英文/中文/符号/模板/语言键检索材料与术语
-  render-md [--out <path>] 按需导出阅读视图（默认 packages/node/dist/materials/）`);
+  render-md [--out <path>] 按需导出阅读视图（默认 packages/node/dist/materials/）
+  sync-gt6ce [options]     按知识库增量同步或校验 GT6CE zh_cn.json
+                           选项：--en <p> --zh <p> --out <p> --report <p> --write --check`);
 }
 
 /** CLI 入口：返回退出码，由 `main.ts` 统一接线。 */
@@ -387,6 +535,8 @@ export async function runKb(args: string[]): Promise<number> {
       return runQuery(rest);
     case 'render-md':
       return runRenderMd(rest);
+    case 'sync-gt6ce':
+      return runSyncGt6ce(rest);
     case 'help':
     case '--help':
     case '-h':

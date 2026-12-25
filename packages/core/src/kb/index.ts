@@ -10,6 +10,7 @@ export * from './query.ts';
 export * from './reconcile.ts';
 export * from './renderMd.ts';
 export * from './schema.ts';
+export * from './syncGt6ce.ts';
 export * from './types.ts';
 export * from './unicode.ts';
 export * from './validate.ts';

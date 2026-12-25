@@ -23,6 +23,7 @@
     "kb:reconcile": "tsx src/cli/main.ts kb reconcile",
     "kb:query": "tsx src/cli/main.ts kb query",
     "kb:render-md": "tsx src/cli/main.ts kb render-md",
+    "kb:sync-gt6ce": "tsx src/cli/main.ts kb sync-gt6ce",
     "test": "tsx --test test/*.test.ts",
     "lint": "oxlint",
     "format": "oxfmt",

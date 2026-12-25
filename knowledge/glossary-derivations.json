@@ -1354,8 +1354,8 @@
     {
       "key": "block.gt6ce.ore_hosted.end_stone",
       "en": "End %2$s",
-      "zh": "%1$s%2$s",
-      "reason": "GT6CE 末地石宿岩矿石特化模板（英文简写 End，中文显式遮罩以保留完整宿主名 %1$s%2$s）。"
+      "zh": "末地%2$s",
+      "reason": "GT6CE 末地石宿岩矿石特化模板（英文简写 End，中文采用「末地%2$s」对齐「末地矿石」习惯叫法）。"
     },
     {
       "key": "block.gt6ce.ore_hosted.gravel",
@@ -1366,8 +1366,8 @@
     {
       "key": "block.gt6ce.ore_hosted.netherrack",
       "en": "Nether %2$s",
-      "zh": "%1$s%2$s",
-      "reason": "GT6CE 下界岩宿岩矿石特化模板（英文简写 Nether，中文显式遮罩以保留完整宿主名 %1$s%2$s）。"
+      "zh": "下界%2$s",
+      "reason": "GT6CE 下界岩宿岩矿石特化模板（英文简写 Nether，中文采用「下界%2$s」对齐「下界矿石」习惯叫法）。"
     },
     {
       "key": "block.gt6ce.ore_hosted.red_sand",
@@ -1466,7 +1466,7 @@
       "baseId": "prefix-block-raw",
       "domain": "native",
       "en": "Block of Native %s Ore",
-      "zh": "原生%s矿石块"
+      "zh": "粗原生%s块"
     },
     {
       "key": "block.gt6ce.ore.native",
@@ -1690,7 +1690,7 @@
       "baseId": "prefix-ore-raw",
       "domain": "native",
       "en": "Raw Native %s Ore",
-      "zh": "原生%s矿石原矿"
+      "zh": "粗原生%s"
     },
     {
       "key": "item.gt6ce.plate.polymer",

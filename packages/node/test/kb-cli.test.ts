@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { validateKnowledgeBase, type MaterialDerivationsConfig, type MaterialRecord } from '@gt6tg/core';
-import { resolveGt6ceLangPath, resolveValidateExitCode, runKb } from '../src/cli/kb';
+import { resolveGt6ceLangPath, resolveSyncGt6cePaths, resolveValidateExitCode, runKb } from '../src/cli/kb';
 import { artifactRoot, repoRoot } from '../src/paths';
 
 const EMPTY_DERIVATIONS: MaterialDerivationsConfig = {
@@ -129,6 +129,89 @@ describe('kb cli reconcile --gt6ce 路径解析', () => {
         );
         assert.equal(await runKb(['reconcile', '--gt6ce', relFromCwd]), 1);
       }
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('kb cli sync-gt6ce', () => {
+  it('默认从 --en 同目录解析 --zh，显式传入按 cwd 解析', () => {
+    const nodeDir = join(repoRoot, 'packages/node');
+    const resolved = resolveSyncGt6cePaths(['--en', 'fixtures/en_us.json'], nodeDir);
+    assert.equal(resolved.enPath, resolve(nodeDir, 'fixtures/en_us.json'));
+    assert.equal(resolved.zhPath, resolve(nodeDir, 'fixtures/zh_cn.json'));
+  });
+
+  it('--write 生成确定性产物并写报告，--check 在同步后返回 0、漂移时返回 1', async () => {
+    mkdirSync(artifactRoot, { recursive: true });
+    const tempDir = mkdtempSync(join(artifactRoot, 'kb-sync-gt6ce-test-'));
+    try {
+      const enFile = join(tempDir, 'en_us.json');
+      const zhFile = join(tempDir, 'zh_cn.json');
+      const reportFile = join(tempDir, 'report.md');
+
+      writeFileSync(
+        enFile,
+        JSON.stringify(
+          {
+            'static.hello': 'Hello',
+            'material.gt6ce.hematite': 'Hematite',
+            'material.gt6ce.fe2o3': 'Hematite',
+            'material.gt6ce.pyrite': 'Pyrite',
+            'material.gt6ce.pyrite.ore': 'Gold',
+            'item.gt6ce.cable': '%s %sx Cable',
+            'block.gt6ce.ore_hosted': '%1$s %2$s',
+            'tooltip.gt6ce.pipe.stepsize': 'Stepsize:',
+            'oredict.dustWheat': 'Flour',
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+      writeFileSync(
+        zhFile,
+        JSON.stringify(
+          {
+            'gt.multiitem.01.name': '死键',
+            'static.hello': '你好',
+            'material.gt6ce.hematite': '赤铁',
+            'material.gt6ce.fe2o3': '赤铁',
+            'material.gt6ce.pyrite': '黄铁',
+            'material.gt6ce.pyrite.ore': '金',
+            'item.gt6ce.cable': '%s %s倍电缆',
+            'tooltip.gt6ce.pipe.stepsize': 'Stepsize:',
+            'oredict.dustWheat': '面粉',
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+
+      // 同步前 --check 应失败（存在死键与漂移）
+      assert.equal(await runKb(['sync-gt6ce', '--check', '--en', enFile, '--zh', zhFile]), 1);
+      // --write 与 --check 互斥
+      assert.equal(await runKb(['sync-gt6ce', '--write', '--check', '--en', enFile]), 2);
+
+      // 执行 --write + --report
+      assert.equal(await runKb(['sync-gt6ce', '--write', '--en', enFile, '--zh', zhFile, '--report', reportFile]), 0);
+      const synced = JSON.parse(readFileSync(zhFile, 'utf8')) as Record<string, string>;
+      assert.equal(synced['gt.multiitem.01.name'], undefined);
+      assert.equal(synced['static.hello'], '你好');
+      assert.equal(synced['material.gt6ce.hematite'], '赤铁矿');
+      assert.equal(synced['material.gt6ce.hematite.ore'], '赤铁');
+      assert.equal(synced['material.gt6ce.fe2o3.ore'], undefined);
+      assert.equal(synced['material.gt6ce.pyrite.ore'], '金');
+      assert.equal(synced['item.gt6ce.cable'], '%2$sx%1$s线缆');
+      assert.equal(synced['tooltip.gt6ce.pipe.stepsize'], '阻力值：');
+      assert.equal(synced['oredict.dustWheat'], '面粉');
+      assert.equal(synced['block.gt6ce.ore_hosted.sand'], '%2$s矿沙');
+      assert.ok(readFileSync(reportFile, 'utf8').includes('item.gt6ce.cable'));
+
+      // 同步后 --check 应通过
+      assert.equal(await runKb(['sync-gt6ce', '--check', '--en', enFile, '--zh', zhFile]), 0);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
