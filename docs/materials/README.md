@@ -11,12 +11,10 @@
 | `knowledge/glossary.jsonl` | 阶段二规则术语记录，每行一条按 `id` ASCII 字典序稳定排列；覆盖矿辞形态前缀（`prefix`）、修饰词（`affix`）、等级词（`tier`）与关联 UI 术语（`ui`），记录准入锁、构词模板 `pattern`、尾字消重契约 `dedupSuffix` 与源码行链接 `opRef` |
 | `knowledge/glossary-derivations.json` | 规则术语排除表与多参数模板配置：逐键列出未启用/历史残留/外模组兼容前缀（`excludedPrefixes`），登记 GT6CE 多参数拼接模板（`multiArgTemplates`，如 `block.gt6ce.stone`、`block.gt6ce.ore_hosted`），并分组登记非前缀包装模板（`excludedTemplates`）与非线缆/管道部件标签（`excludedTagParts`） |
 
-对应的机器可读契约在 `knowledge/schemas/`：
+结构契约的单一定义源在 `@gt6tg/core`（不再维护手写 JSON Schema 副本）：
 
-- `material.schema.json`：`MaterialRecord`
-- `material-derivations.schema.json`：`MaterialDerivationsConfig`
-- `glossary.schema.json`：`GlossaryRecord`
-- `glossary-derivations.schema.json`：`GlossaryDerivationsConfig`
+- `packages/core/src/kb/types.ts`：TypeScript 类型定义（`MaterialRecord`、`MaterialDerivationsConfig`、`GlossaryRecord`、`GlossaryDerivationsConfig`）
+- `packages/core/src/kb/schema.ts`：Zod 运行时校验 schema 与编译期类型一致性断言
 
 ## 字段要点
 

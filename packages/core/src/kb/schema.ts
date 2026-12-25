@@ -1,9 +1,8 @@
 /**
- * 知识库的 zod schema，与 `knowledge/schemas/*.json` 一一对应。
+ * 知识库的唯一运行时 schema 契约（zod）。
  *
- * JSON Schema 是给外部工具阅读的契约，zod 是运行时门禁：两者字段名、
- * 必填项与枚举必须保持同步，改动时一起改。文件末尾的编译期断言会在两边漂移时
- * 让 `tsc --noEmit` 直接失败。
+ * 与 `./types.ts` 共同构成知识库结构的单一定义源；文件末尾的编译期断言会在
+ * zod 推断类型与手写类型发生漂移时让 `tsc --noEmit` 直接失败。
  */
 import { z } from 'zod';
 import type {

@@ -19,8 +19,8 @@ description: 查清一个材料“是什么、英文叫什么、中文叫什么�
 
 材料的现行规范译名、符号、组成、形态、出处与双端键落点已经结构化在 `knowledge/`，**先查知识库，再决定要不要外查**：
 
-- `knowledge/materials.jsonl`：阶段一材料单一事实源，每行一条 `MaterialRecord`（按 `id` 字典序稳定排列），字段见 `knowledge/schemas/material.schema.json`。
-- `knowledge/material-derivations.json`：规则派生材料族（反物质镜像 `Anti{base}`、系统命名元素、`Any*` 占位、试剂 Y 系列、带质量数的同位素）、内部占位/彩蛋键，以及阶段一冻结的修饰词/等级词清单（`deferredModifiers`），字段见 `knowledge/schemas/material-derivations.schema.json`。这些键**刻意不建材料条目**，不要再为它们补行。
+- `knowledge/materials.jsonl`：阶段一材料单一事实源，每行一条 `MaterialRecord`（按 `id` 字典序稳定排列），字段与校验定义见 `packages/core/src/kb/types.ts` 与 `packages/core/src/kb/schema.ts`。
+- `knowledge/material-derivations.json`：规则派生材料族（反物质镜像 `Anti{base}`、系统命名元素、`Any*` 占位、试剂 Y 系列、带质量数的同位素）与内部占位/彩蛋键，字段与校验定义见 `packages/core/src/kb/types.ts` 与 `packages/core/src/kb/schema.ts`。这些键**刻意不建材料条目**，不要再为它们补行。
 - `docs/materials/README.md`：唯一的人工入口说明；旧手工维护的 Markdown 分表已退役，不再入库。
 
 ```bash
@@ -101,7 +101,7 @@ npx tsx src/cli/main.ts kb query <材料名>
 
 调查结论要落回 `knowledge/`，而不是只留在对话里：
 
-- 新增或修正材料：改 `knowledge/materials.jsonl` 的对应行（保持按 `id` 字典序稳定排列），字段与 `knowledge/schemas/material.schema.json` 一致；必填 `admission` 准入锁，`en.canonical`/`zh.canonical` 写完整规范名，符号写进 `symbol`，非占位组成写进 `composition`（无确定组成或占位近似式时省略）。同一物质的不同物理形态若译名不同，拆成独立 `id` 并用 `variantOf` 指向主材料。
+- 新增或修正材料：改 `knowledge/materials.jsonl` 的对应行（保持按 `id` 字典序稳定排列），字段与 `packages/core/src/kb/schema.ts` 一致；必填 `admission` 准入锁，`en.canonical`/`zh.canonical` 写完整规范名，符号写进 `symbol`，非占位组成写进 `composition`（无确定组成或占位近似式时省略）。同一物质的不同物理形态若译名不同，拆成独立 `id` 并用 `variantOf` 指向主材料。
 - 确认是规则派生的材料键族：改 `knowledge/material-derivations.json` 的 `families`；内部占位/彩蛋键写进 `internalPlaceholders`；阶段一冻结修饰词登记在 `deferredModifiers`。**不要**为这些键建材料行。
 - 同一中文规范名必须共用时，在**每个**共用条目上写 `allowSameZhReason` 说明理由，否则 `kb validate` 报 `zh.collision`。
 - 规范译名（含 `zh.regionVariants`）不得含顿号 `、`（`zh.forbidden-separator`），也不得填「未译」「建议：」「Unicode」等占位元信息（`zh.placeholder-meta`）；不得残留未还原的 `\uXXXX` 转义或残缺括号链接。
