@@ -38,7 +38,7 @@ export type MaterialCategory =
   | 'other';
 
 /**
- * 受控特征词表，见 material.schema.json 的 `$defs.trait`。
+ * 受控特征词表，见 `./schema.ts` 的 `materialTraitSchema`。
  *
  * 只保留与 `category`/状态正交、且由规则驱动的特征。
  */
