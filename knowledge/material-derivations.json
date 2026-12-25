@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "规则派生材料、内部占位键与阶段一冻结修饰词：families 按声明顺序匹配，先命中者生效；internalPlaceholders 逐键列出 GT6 内部占位与彩蛋键；deferredModifiers 显式登记阶段二待迁入规则术语表的 19 个 GT6 键与 18 个 GT6CE 键。kb reconcile 要求 materials.jsonl + 本文件 100% 覆盖 gt.material.*（2,227）与 material.gt6ce.*（1,666）。",
+  "description": "规则派生材料、内部占位键与阶段一冻结修饰词：families 按声明顺序匹配，先命中者生效；internalPlaceholders 逐键列出 GT6 内部占位与彩蛋键；deferredModifiers 显式登记阶段二待迁入规则术语表的 19 个 GT6 键与 18 个 GT6CE 键。kb reconcile 要求 materials.jsonl + 本文件 100% 覆盖 gt.material.* 与 material.gt6ce.* 全部材料键。",
   "families": [
     {
       "id": "antimatter",

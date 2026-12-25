@@ -86,7 +86,7 @@ npm run build
 (cd packages/node && npm run perf -- --label=after)
 (cd packages/node && npm run perf:compare)
 
-# 门禁：lint + parity + hash + perf
+# 门禁：lint + parity + hash + kb + perf
 (cd packages/node && npm run gate -- --runs=1 --warmup=0)
 
 # core / runtime 单测
@@ -102,7 +102,7 @@ npm run build
 
 `rush build` 会按依赖顺序执行：legacy 的 CMake 构建、core/runtime/node 的类型检查、web 的构建；它不运行 parity。
 
-> 当前 `project.jsonc` / legacy `config.yml` 存在一个历史缺失组 `materialProductWoodType`：严格 `lint` 会以 error 退出；`gate` 把它作为已知基线跳过，其他 error 仍会失败。
+> `lint:config` 与 `gate` 均执行严格零 error 配置检查；`gate` 同时串行运行 `parity`、`hash`、`kb:validate -- --strict`、`kb:reconcile` 与 `perf`。
 
 ## 设计文档
 

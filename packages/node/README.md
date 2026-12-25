@@ -16,11 +16,11 @@ npm run generate             # 只生成 dist
 npm run perf -- --label=before
 npm run perf -- --label=after
 npm run perf:compare
-npm run gate -- --runs=1 --warmup=0   # lint + parity + hash + perf
+npm run gate -- --runs=1 --warmup=0   # lint + parity + hash + kb + perf
 ```
 
 基线：`mismatch=0`、`unknownMismatch=0`、`unknown=774`、`hash=db41064a4b4c34dd`、`roundTrip.ok=true`。
-`project.jsonc`/legacy `config.yml` 中历史缺失组 `materialProductWoodType` 是 `gate` 的已知基线；严格 `lint` 仍会报 error。
+`lint:config` 与 `gate` 均执行严格零 error 配置检查（无历史豁免基线）。
 
 ## Dev server
 

@@ -27,7 +27,7 @@ description: 查清一个材料“是什么、英文叫什么、中文叫什么�
 # 在 packages/node 下执行
 npm run kb:query -- <英文名|中文名|符号|语言键|id> [--json]
 npm run kb:validate
-npm run kb:reconcile -- --gt6ce ../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json
+npm run kb:reconcile -- --gt6ce ../../../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json
 npm run kb:render-md      # 按需导出到 packages/node/dist/materials/（总览为 index.md），不入库
 ```
 
@@ -113,11 +113,11 @@ npx tsx src/cli/main.ts kb query <材料名>
 
 ```bash
 npx tsx src/cli/main.ts kb validate      # 要求 error = 0、warning = 0
-npx tsx src/cli/main.ts kb reconcile --gt6ce ../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json
+npx tsx src/cli/main.ts kb reconcile --gt6ce ../../../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json
 npx tsx src/cli/main.ts kb render-md     # 需要表格时按需导出到 packages/node/dist/materials/
 ```
 
-`kb reconcile` 的基线：`gt.material.*` 2,227 键与 `material.gt6ce.*` 1,666 键的 `unaccounted` 与 `duplicatedKeys` 均须为 `0`。
+`kb reconcile` 的基线：`gt.material.*` 与当前检出的 `material.gt6ce.*` 全部材料键的 `unaccounted` 与 `duplicatedKeys` 均须为 `0`（不传 `--gt6ce` 时默认按仓库根查找兄弟仓 `../GregTech6CE`，显式传 `--gt6ce` 时按当前工作目录解析）。
 
 ### 注意事项
 

@@ -33,8 +33,10 @@
 # 门禁：schema、键冲突、反循环出处、残缺链接、未还原转义、中文撞车、悬空引用与派生正则
 (cd packages/node && npm run kb:validate)
 
-# 双端对账：materials.jsonl + material-derivations.json 100% 覆盖 GT6（2,227 键）与 GT6CE（1,666 键）
-(cd packages/node && npm run kb:reconcile -- --gt6ce ../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json)
+# 双端对账：materials.jsonl + material-derivations.json 100% 覆盖 GT6（gt.material.*）与当前检出的 GT6CE（material.gt6ce.*）
+# 不传 --gt6ce 时自动查找兄弟目录 ../GregTech6CE；显式传 --gt6ce 时按当前工作目录解析相对路径
+(cd packages/node && npm run kb:reconcile)
+(cd packages/node && npm run kb:reconcile -- --gt6ce ../../../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json)
 
 # 检索：按 id / 英文 / 中文 / 化学符号 / 语言键查材料全貌
 (cd packages/node && npm run kb:query -- 三元金属)

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { validateKnowledgeBase, type MaterialDerivationsConfig, type MaterialRecord } from '@gt6tg/core';
-import { resolveValidateExitCode, runKb } from '../src/cli/kb';
+import { resolveGt6ceLangPath, resolveValidateExitCode, runKb } from '../src/cli/kb';
+import { artifactRoot, repoRoot } from '../src/paths';
 
 const EMPTY_DERIVATIONS: MaterialDerivationsConfig = {
   version: 1,
@@ -58,5 +61,48 @@ describe('kb cli validate --strict', () => {
   it('仓库当前知识库通过 kb validate --strict', async () => {
     const code = await runKb(['validate', '--strict']);
     assert.equal(code, 0);
+  });
+});
+
+describe('kb cli reconcile --gt6ce 路径解析', () => {
+  it('未传 --gt6ce 时按仓库根目录解析默认兄弟仓路径', () => {
+    const expected = resolve(repoRoot, '../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json');
+    assert.equal(resolveGt6ceLangPath(undefined, join(repoRoot, 'packages/node')), expected);
+  });
+
+  it('显式传入相对路径时按当前工作目录而非仓库根解析', () => {
+    const nodeDir = join(repoRoot, 'packages/node');
+    const rel = '../../../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json';
+    assert.equal(resolveGt6ceLangPath(rel, nodeDir), resolve(nodeDir, rel));
+    assert.notEqual(resolveGt6ceLangPath(rel, nodeDir), resolve(repoRoot, rel));
+  });
+
+  it('显式传入绝对路径时直接保留', () => {
+    const absolute = resolve(repoRoot, 'fixtures/gt6ce/en_us.json');
+    assert.equal(resolveGt6ceLangPath(absolute, join(repoRoot, 'packages/node')), absolute);
+  });
+
+  it('runKb reconcile 使用相对当前工作目录的 --gt6ce 路径校验 GT6CE 键', async () => {
+    mkdirSync(artifactRoot, { recursive: true });
+    const tempDir = mkdtempSync(join(artifactRoot, 'kb-reconcile-test-'));
+    try {
+      const langFile = join(tempDir, 'en_us.json');
+      writeFileSync(
+        langFile,
+        JSON.stringify({
+          'material.gt6ce.proustite': 'Proustite',
+          'material.gt6ce.pyrargyrite': 'Pyrargyrite',
+        }),
+        'utf8',
+      );
+      const relFromCwd = relative(process.cwd(), langFile);
+      assert.equal(await runKb(['reconcile', '--gt6ce', relFromCwd]), 0);
+      assert.equal(await runKb(['reconcile', `--gt6ce=${relFromCwd}`]), 0);
+
+      writeFileSync(langFile, JSON.stringify({ 'material.gt6ce.nonexistent_test_ore': 'Nonexistent' }), 'utf8');
+      assert.equal(await runKb(['reconcile', '--gt6ce', relFromCwd]), 1);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

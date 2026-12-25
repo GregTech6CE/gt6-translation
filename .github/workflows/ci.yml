@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master, dev]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
@@ -85,11 +85,25 @@ jobs:
         working-directory: packages/node
         run: npm run parity
 
+      # 只读 sparse-checkout GT6CE 语料，确保 CI 中的 kb:reconcile 真实校验 GT6CE 键而非静默跳过。
+      - name: 检出 GT6CE 语料（只读 sparse-checkout）
+        uses: actions/checkout@v4
+        with:
+          repository: GregTech6CE/GregTech6
+          ref: master
+          path: .cache/GregTech6CE
+          sparse-checkout: |
+            core/src/main/resources/assets/gt6ce/lang/en_us.json
+            core/src/main/resources/assets/gt6ce/lang/zh_cn.json
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: 知识库门禁（kb:validate / kb:reconcile）
         working-directory: packages/node
         run: |
           npm run kb:validate -- --strict
-          npm run kb:reconcile
+          npm run kb:reconcile -- --gt6ce ../../.cache/GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json
 
       - name: web 构建
         working-directory: packages/web

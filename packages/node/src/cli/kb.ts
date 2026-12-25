@@ -107,9 +107,22 @@ async function runValidate(args: readonly string[]): Promise<number> {
 }
 
 function readOption(args: readonly string[], name: string): string | undefined {
-  const index = args.indexOf(name);
-  if (index < 0) return undefined;
-  return args[index + 1];
+  const prefix = `${name}=`;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!;
+    if (arg === name) return args[index + 1];
+    if (arg.startsWith(prefix)) return arg.slice(prefix.length);
+  }
+  return undefined;
+}
+
+/**
+ * 解析 `kb reconcile --gt6ce` 路径：
+ * - 未显式指定时，按仓库根目录解析默认兄弟仓 `../GregTech6CE/...`；
+ * - 显式传入 `--gt6ce` 时，按调用方当前工作目录（`cwd`）解析相对路径。
+ */
+export function resolveGt6ceLangPath(option: string | undefined, cwd: string = process.cwd()): string {
+  return option === undefined ? resolve(repoRoot, DEFAULT_GT6CE_LANG) : resolve(cwd, option);
 }
 
 function printReconcile(report: ReconcileReport): void {
@@ -152,7 +165,7 @@ async function runReconcile(args: readonly string[]): Promise<number> {
   if (legacyReport.counts.unaccounted > 0 || legacyReport.duplicatedKeys.length > 0) failed = true;
 
   const option = readOption(args, '--gt6ce');
-  const gt6cePath = option === undefined ? resolve(repoRoot, DEFAULT_GT6CE_LANG) : resolve(repoRoot, option);
+  const gt6cePath = resolveGt6ceLangPath(option);
   if (!(await pathExists(gt6cePath))) {
     if (option !== undefined) {
       console.error(`[kb] 找不到 GT6CE 语料：${gt6cePath}`);
@@ -278,7 +291,7 @@ function printUsage(): void {
 
 命令：
   validate [--strict]      schema、键、出处与中文撞车门禁（--strict 零 warning）
-  reconcile [--gt6ce <p>]  双端对账 gt.material.*（2,227）与 material.gt6ce.*（1,666）
+  reconcile [--gt6ce <p>]  双端对账 gt.material.* 与 material.gt6ce.*（--gt6ce 按当前工作目录解析）
   query <term> [--json]    按 id/英文/中文/符号/语言键检索材料
   render-md [--out <path>] 按需导出阅读视图（默认 packages/node/dist/materials/）`);
 }
