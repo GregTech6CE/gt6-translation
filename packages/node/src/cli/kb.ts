@@ -1,22 +1,27 @@
 /**
- * `kb` 命令组：材料知识库门禁、双端对账、检索与按需导出。
+ * `kb` 命令组：材料与规则术语知识库门禁、双端对账、检索与按需导出。
  *
- * 数据源是仓库内的 `knowledge/materials.jsonl` 与 `knowledge/material-derivations.json`
- * （若存在 `knowledge/glossary.jsonl` 则按可选表一并读取）。语料键集合从 legacy
- * `GregTech.lang` 与（可选的）GT6CE `en_us.json` 现读，因此对账结果反映当前检出。
+ * 数据源是仓库内的 `knowledge/materials.jsonl`、`knowledge/material-derivations.json`、
+ * `knowledge/glossary.jsonl` 与 `knowledge/glossary-derivations.json`（后两者不存在时按可选空表处理）。
+ * 语料键集合从 legacy `GregTech.lang` 与（可选的）GT6CE `en_us.json` 现读，因此对账结果反映当前检出。
  * 导出的 Markdown 只写到 `packages/node/dist/materials/`，不入库。
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
+  extractGt6GlossaryTargetKeys,
+  extractGt6ceGlossaryTargetKeys,
   formatComposition,
   formatSymbol,
   parseKnowledgeBase,
   parseLegacyLang,
   queryKnowledgeBase,
+  reconcileGlossaryKeys,
   reconcileMaterialKeys,
   renderMaterialsMarkdown,
   validateKnowledgeBase,
+  type GlossaryDerivationsConfig,
+  type GlossaryReconcileReport,
   type KnowledgeBase,
   type QueryHit,
   type ReconcileReport,
@@ -29,24 +34,38 @@ const DEFAULT_EXPORT_DIR = 'materials';
 const LEGACY_LANG = 'packages/legacy/workplace/en/GregTech.lang';
 const DEFAULT_GT6CE_LANG = '../GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json';
 
+const EMPTY_GLOSSARY_DERIVATIONS: GlossaryDerivationsConfig = {
+  version: 1,
+  excludedPrefixes: [],
+  multiArgTemplates: [],
+  excludedTemplates: [],
+  excludedTagParts: [],
+};
+
 interface LoadedKnowledgeBase {
   knowledgeBase: KnowledgeBase;
   materialsPath: string;
   glossaryPath: string;
   derivationsPath: string;
+  glossaryDerivationsPath: string;
 }
 
 async function loadKnowledgeBase(): Promise<LoadedKnowledgeBase> {
   const materialsPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'materials.jsonl'));
   const glossaryPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'glossary.jsonl'));
   const derivationsPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'material-derivations.json'));
-  const hasGlossary = await pathExists(glossaryPath);
-  const [materials, glossary, derivations] = await Promise.all([
+  const glossaryDerivationsPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'glossary-derivations.json'));
+  const [hasGlossary, hasGlossaryDerivations] = await Promise.all([
+    pathExists(glossaryPath),
+    pathExists(glossaryDerivationsPath),
+  ]);
+  const [materials, glossary, derivations, glossaryDerivations] = await Promise.all([
     readFile(materialsPath, 'utf8'),
     hasGlossary ? readFile(glossaryPath, 'utf8') : Promise.resolve(undefined),
     readFile(derivationsPath, 'utf8'),
+    hasGlossaryDerivations ? readFile(glossaryDerivationsPath, 'utf8') : Promise.resolve(undefined),
   ]);
-  const parsed = parseKnowledgeBase({ materials, glossary, derivations });
+  const parsed = parseKnowledgeBase({ materials, glossary, derivations, glossaryDerivations });
   if (parsed.knowledgeBase === undefined) {
     for (const issue of parsed.issues) {
       console.error(`[kb] ${issue.source}:${issue.line} ${issue.message}`);
@@ -61,6 +80,7 @@ async function loadKnowledgeBase(): Promise<LoadedKnowledgeBase> {
     materialsPath,
     glossaryPath,
     derivationsPath,
+    glossaryDerivationsPath,
   };
 }
 
@@ -77,9 +97,11 @@ export function resolveValidateExitCode(
 function printReport(report: ValidationReport, strict: boolean): void {
   const { stats } = report;
   const glossarySegment = stats.glossary > 0 ? `、术语 ${stats.glossary} 条` : '';
+  const glossaryExcludedSegment =
+    stats.glossaryExcludedKeys > 0 ? `、术语排除/多参键 ${stats.glossaryExcludedKeys} 个` : '';
   console.log(
     `[kb] 材料 ${stats.materials} 条${glossarySegment}、派生族 ${stats.families} 个、` +
-      `冻结修饰词键 ${stats.deferredModifiers} 个、内部占位键 ${stats.internalPlaceholders} 个；` +
+      `冻结修饰词键 ${stats.deferredModifiers} 个、内部占位键 ${stats.internalPlaceholders} 个${glossaryExcludedSegment}；` +
       `登记语言键 ${stats.materialKeys + stats.glossaryKeys} 个`,
   );
   console.log(
@@ -101,7 +123,12 @@ function printReport(report: ValidationReport, strict: boolean): void {
 async function runValidate(args: readonly string[]): Promise<number> {
   const strict = args.includes('--strict');
   const { knowledgeBase } = await loadKnowledgeBase();
-  const report = validateKnowledgeBase(knowledgeBase.materials, knowledgeBase.derivations, knowledgeBase.glossary);
+  const report = validateKnowledgeBase(
+    knowledgeBase.materials,
+    knowledgeBase.derivations,
+    knowledgeBase.glossary,
+    knowledgeBase.glossaryDerivations,
+  );
   printReport(report, strict);
   return resolveValidateExitCode(report, args);
 }
@@ -144,6 +171,24 @@ function printReconcile(report: ReconcileReport): void {
   }
 }
 
+function printGlossaryReconcile(report: GlossaryReconcileReport): void {
+  const { counts, excludedPrefixesByCategory } = report;
+  console.log(
+    `[kb] ${report.targetName}：总 ${counts.total}、术语 ${counts.coveredByGlossary}、` +
+      `排除前缀 ${counts.excludedPrefixes}（op-unused ${excludedPrefixesByCategory['op-unused']} / ` +
+      `orphan-legacy ${excludedPrefixesByCategory['orphan-legacy']} / ` +
+      `external-compat ${excludedPrefixesByCategory['external-compat']}）、` +
+      `多参模板 ${counts.multiArgTemplates}、排除模板 ${counts.excludedTemplates}、` +
+      `排除标签 ${counts.excludedTagParts}、未解释 ${counts.unaccounted}、重复 ${counts.duplicatedKeys}`,
+  );
+  for (const key of report.unaccounted.slice(0, 20)) {
+    console.error(`[kb]   未解释 ${key}`);
+  }
+  for (const key of report.duplicatedKeys.slice(0, 20)) {
+    console.error(`[kb]   重复登记 ${key}`);
+  }
+}
+
 async function runReconcile(args: readonly string[]): Promise<number> {
   const { knowledgeBase } = await loadKnowledgeBase();
   const legacyPath = resolveInsideRepo(LEGACY_LANG);
@@ -163,6 +208,20 @@ async function runReconcile(args: readonly string[]): Promise<number> {
   );
   printReconcile(legacyReport);
   if (legacyReport.counts.unaccounted > 0 || legacyReport.duplicatedKeys.length > 0) failed = true;
+
+  const hasGlossaryScope = knowledgeBase.glossary.length > 0 || knowledgeBase.glossaryDerivations !== undefined;
+  const glossaryDerivations = knowledgeBase.glossaryDerivations ?? EMPTY_GLOSSARY_DERIVATIONS;
+  if (hasGlossaryScope) {
+    const legacyGlossaryKeys = extractGt6GlossaryTargetKeys(legacy.map.keys());
+    const legacyGlossaryReport = reconcileGlossaryKeys(
+      knowledgeBase.glossary,
+      glossaryDerivations,
+      legacyGlossaryKeys,
+      `gt6-legacy glossary (${repoRelative(legacyPath)})`,
+    );
+    printGlossaryReconcile(legacyGlossaryReport);
+    if (legacyGlossaryReport.counts.unaccounted > 0 || legacyGlossaryReport.duplicatedKeys.length > 0) failed = true;
+  }
 
   const option = readOption(args, '--gt6ce');
   const gt6cePath = resolveGt6ceLangPath(option);
@@ -185,6 +244,18 @@ async function runReconcile(args: readonly string[]): Promise<number> {
   );
   printReconcile(gt6ceReport);
   if (gt6ceReport.counts.unaccounted > 0 || gt6ceReport.duplicatedKeys.length > 0) failed = true;
+
+  if (hasGlossaryScope) {
+    const gt6ceGlossaryKeys = extractGt6ceGlossaryTargetKeys(raw);
+    const gt6ceGlossaryReport = reconcileGlossaryKeys(
+      knowledgeBase.glossary,
+      glossaryDerivations,
+      gt6ceGlossaryKeys,
+      `gt6ce glossary (${gt6cePath})`,
+    );
+    printGlossaryReconcile(gt6ceGlossaryReport);
+    if (gt6ceGlossaryReport.counts.unaccounted > 0 || gt6ceGlossaryReport.duplicatedKeys.length > 0) failed = true;
+  }
 
   return failed ? 1 : 0;
 }
@@ -213,11 +284,18 @@ function describeHit(hit: QueryHit): string {
   }
   if (hit.glossary) {
     const term = hit.glossary;
-    lines.push(`  域 ${term.domain}`);
+    lines.push(`  准入 ${term.admission}；域 ${term.domain}`);
+    if (term.pattern) {
+      lines.push(`  模板 ${term.pattern.en ? `${term.pattern.en} -> ` : ''}${term.pattern.zh}`);
+    }
+    if (term.dedupSuffix && term.dedupSuffix.length > 0) {
+      lines.push(`  尾字消重 ${term.dedupSuffix.join(', ')}`);
+    }
     for (const entry of term.zh.legacy ?? []) lines.push(`  ${entry.status} ${entry.text}（${entry.source}）`);
     if (term.seeAlso) lines.push(`  关联 ${term.seeAlso.join(', ')}`);
     const keys = [...(term.keys?.gt6 ?? []), ...(term.keys?.gt6ce ?? []), ...(term.keys?.gt6w ?? [])];
     if (keys.length > 0) lines.push(`  键 ${keys.join(' ')}`);
+    if (term.opRef) lines.push(`  源码 ${term.opRef}`);
     if (term.notes) lines.push(`  备注 ${term.notes}`);
   }
   return lines.join('\n');
@@ -290,9 +368,9 @@ function printUsage(): void {
   console.log(`用法：gt6tg kb <command> [options]
 
 命令：
-  validate [--strict]      schema、键、出处与中文撞车门禁（--strict 零 warning）
-  reconcile [--gt6ce <p>]  双端对账 gt.material.* 与 material.gt6ce.*（--gt6ce 按当前工作目录解析）
-  query <term> [--json]    按 id/英文/中文/符号/语言键检索材料
+  validate [--strict]      schema、键、出处、排序与中文撞车门禁（--strict 零 warning）
+  reconcile [--gt6ce <p>]  双端对账材料域与规则术语域（--gt6ce 按当前工作目录解析）
+  query <term> [--json]    按 id/英文/中文/符号/模板/语言键检索材料与术语
   render-md [--out <path>] 按需导出阅读视图（默认 packages/node/dist/materials/）`);
 }
 

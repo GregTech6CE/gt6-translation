@@ -1,7 +1,8 @@
 /**
- * 材料知识库的类型定义。
+ * 材料与规则术语知识库的类型定义。
  *
- * 知识库是纯数据：`knowledge/materials.jsonl` 与 `knowledge/material-derivations.json` 是阶段一单一事实源；
+ * 知识库是纯数据：`knowledge/materials.jsonl`、`knowledge/material-derivations.json`、
+ * `knowledge/glossary.jsonl` 与 `knowledge/glossary-derivations.json` 是单一事实源；
  * `kb render-md` 只是按需导出。本模块不依赖 `node:*`，可在浏览器与 worker 中直接使用。
  */
 
@@ -61,8 +62,27 @@ export type EvidenceLevel = 'verified' | 'inferred' | 'unknown';
 /** 材料在 GT6CE 中的收录状态。 */
 export type CeParityStatus = 'active' | 'removed' | 'renamed' | 'legacy-only';
 
-/** 规则术语所属域（阶段二启用，阶段一按可选空表处理）。 */
+/** 规则术语的静态准入溯源锁。 */
+export type GlossaryAdmission =
+  | 'rule:consensus'
+  | 'rule:modifier-consensus'
+  | 'rule:prefix-consensus'
+  | 'manual:#63'
+  | 'manual:#66'
+  | 'manual:#67'
+  | 'manual:#68';
+
+/** 规则术语所属域。 */
 export type GlossaryDomain = 'prefix' | 'affix' | 'tier' | 'mechanic' | 'ui' | 'unit';
+
+/** 术语构词模板（如 `{mat}晶棒`、`贫瘠{mat}矿石`、`1x{mat}导线`）。 */
+export interface GlossaryPattern {
+  en?: string;
+  zh: string;
+}
+
+/** 被排除矿辞前缀的分类。 */
+export type ExcludedPrefixCategory = 'op-unused' | 'orphan-legacy' | 'external-compat';
 
 /** 历史/候选译名的状态。 */
 export type LegacyTermStatus = 'legacy' | 'rejected' | 'proposed';
@@ -162,13 +182,52 @@ export type GlossaryKeys = MaterialKeys;
 
 export interface GlossaryRecord {
   id: string;
+  admission: GlossaryAdmission;
   domain: GlossaryDomain;
   keys?: GlossaryKeys;
   en: LocalizedEn;
   zh: LocalizedZh;
+  /** 词条构词模板（形态前缀、修饰词等）。 */
+  pattern?: GlossaryPattern;
+  /** 拼接 `{mat}` 时需去重的尾部后缀列表（如 `["矿"]`、`["粉"]`、`["岩石"]`）。 */
+  dedupSuffix?: string[];
+  /** 源码定义行链接（如 `OP.java#L...` 或 `MT.java#L...`）。 */
+  opRef?: string;
   seeAlso?: string[];
   allowSameZhReason?: string;
   notes?: string;
+}
+
+/** 单条被排除的 `oredict.prefix.*` 键记录。 */
+export interface ExcludedPrefixEntry {
+  key: string;
+  category: ExcludedPrefixCategory;
+  reason: string;
+  aliasOf?: string;
+  opRef?: string;
+}
+
+/** GT6CE 多参数复合模板（如 `block.gt6ce.stone`、`block.gt6ce.ore_hosted`），不归入单材料前缀。 */
+export interface GlossaryMultiArgTemplate {
+  key: string;
+  en: string;
+  zh: string;
+  reason: string;
+}
+
+/** 按理由归组的排除键桶（如工具/包装 `%s` 模板、非线缆/管道 `gt6ce.tag.part.*` 标签）。 */
+export interface GlossaryKeyExclusionGroup {
+  keys: string[];
+  reason: string;
+}
+
+export interface GlossaryDerivationsConfig {
+  version: 1;
+  description?: string;
+  excludedPrefixes: ExcludedPrefixEntry[];
+  multiArgTemplates: GlossaryMultiArgTemplate[];
+  excludedTemplates: GlossaryKeyExclusionGroup[];
+  excludedTagParts: GlossaryKeyExclusionGroup[];
 }
 
 /** 规则派生族：由基材按模板批量派生的键族。 */
@@ -202,11 +261,12 @@ export interface MaterialDerivationsConfig {
   deferredModifiers?: DeferredModifier[];
 }
 
-/** 材料知识库（阶段一以 materials + derivations 为单一事实源，glossary 按可选空表处理）。 */
+/** 知识库（材料表 + 规则术语表 + 派生与排除配置）。 */
 export interface KnowledgeBase {
   materials: MaterialRecord[];
   glossary: GlossaryRecord[];
   derivations: MaterialDerivationsConfig;
+  glossaryDerivations?: GlossaryDerivationsConfig;
 }
 
 /** 将结构化组成格式化为单行文本（供 CLI 与 Markdown 导出使用）。 */
@@ -244,6 +304,7 @@ export interface ValidationStats {
   deferredModifiers: number;
   materialKeys: number;
   glossaryKeys: number;
+  glossaryExcludedKeys: number;
   /** 证据等级分布，取代逐条 `origin.no-url` 警告。 */
   evidence: Record<EvidenceLevel, number>;
 }
@@ -280,6 +341,35 @@ export interface ReconcileReport {
     coveredByDeferredModifiers: number;
     derived: number;
     internalPlaceholders: number;
+    unaccounted: number;
+    duplicatedKeys: number;
+  };
+}
+
+/**
+ * 规则术语域联合对账结果。
+ *
+ * 每个目标键必须落在 coveredByGlossary / excludedPrefixes / multiArgTemplates /
+ * excludedTemplates / excludedTagParts 之一；`unaccounted` 与 `duplicatedKeys` 必须为空。
+ */
+export interface GlossaryReconcileReport {
+  targetName: string;
+  total: number;
+  coveredByGlossary: number;
+  excludedPrefixesByCategory: Record<ExcludedPrefixCategory, number>;
+  multiArgTemplates: number;
+  excludedTemplates: number;
+  excludedTagParts: number;
+  unaccounted: string[];
+  /** 同一目标键被多条记录声明（跨表或同表）。 */
+  duplicatedKeys: string[];
+  counts: {
+    total: number;
+    coveredByGlossary: number;
+    excludedPrefixes: number;
+    multiArgTemplates: number;
+    excludedTemplates: number;
+    excludedTagParts: number;
     unaccounted: number;
     duplicatedKeys: number;
   };

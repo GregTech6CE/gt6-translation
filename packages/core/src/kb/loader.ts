@@ -5,8 +5,19 @@
  * 真正的读文件由 `packages/node` 的 CLI 负责。
  */
 import type { ZodType } from 'zod';
-import { glossaryRecordSchema, materialDerivationsSchema, materialRecordSchema } from './schema.ts';
-import type { GlossaryRecord, KnowledgeBase, MaterialDerivationsConfig, MaterialRecord } from './types.ts';
+import {
+  glossaryDerivationsSchema,
+  glossaryRecordSchema,
+  materialDerivationsSchema,
+  materialRecordSchema,
+} from './schema.ts';
+import type {
+  GlossaryDerivationsConfig,
+  GlossaryRecord,
+  KnowledgeBase,
+  MaterialDerivationsConfig,
+  MaterialRecord,
+} from './types.ts';
 
 /** 解析问题：行号从 1 开始，`source` 是文件名或标识。 */
 export interface LoadIssue {
@@ -78,6 +89,7 @@ export interface KnowledgeBaseFiles {
   materials: string;
   glossary?: string;
   derivations: string;
+  glossaryDerivations?: string;
 }
 
 export interface ParsedKnowledgeBase {
@@ -97,16 +109,28 @@ export function parseKnowledgeBase(files: KnowledgeBaseFiles): ParsedKnowledgeBa
     materialDerivationsSchema,
     'material-derivations.json',
   );
-  const issues = [...materials.issues, ...glossary.issues, ...derivations.issues];
+  const glossaryDerivations =
+    files.glossaryDerivations === undefined
+      ? { value: undefined as GlossaryDerivationsConfig | undefined, issues: [] as LoadIssue[] }
+      : parseJson<GlossaryDerivationsConfig>(
+          files.glossaryDerivations,
+          glossaryDerivationsSchema,
+          'glossary-derivations.json',
+        );
+  const issues = [...materials.issues, ...glossary.issues, ...derivations.issues, ...glossaryDerivations.issues];
   if (issues.length > 0 || derivations.value === undefined) {
     return { issues };
   }
+  const knowledgeBase: KnowledgeBase = {
+    materials: materials.records,
+    glossary: glossary.records,
+    derivations: derivations.value,
+  };
+  if (glossaryDerivations.value !== undefined) {
+    knowledgeBase.glossaryDerivations = glossaryDerivations.value;
+  }
   return {
-    knowledgeBase: {
-      materials: materials.records,
-      glossary: glossary.records,
-      derivations: derivations.value,
-    },
+    knowledgeBase,
     issues,
   };
 }

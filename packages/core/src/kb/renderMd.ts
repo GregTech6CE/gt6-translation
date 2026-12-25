@@ -9,6 +9,7 @@
 import {
   formatComposition,
   formatSymbol,
+  type ExcludedPrefixCategory,
   type GlossaryDomain,
   type GlossaryRecord,
   type KnowledgeBase,
@@ -88,14 +89,23 @@ const LEGACY_STATUS_TITLES = {
   proposed: '建议',
 } as const;
 
+const EXCLUDED_PREFIX_CATEGORY_TITLES: Record<ExcludedPrefixCategory, string> = {
+  'op-unused': 'OP.java PREFIX_UNUSED 未启用',
+  'orphan-legacy': '历史残留孤儿/别名死键',
+  'external-compat': '零实例外部兼容监听前缀',
+};
+
+const EXCLUDED_PREFIX_CATEGORY_ORDER: ExcludedPrefixCategory[] = ['op-unused', 'orphan-legacy', 'external-compat'];
+
 const MATERIAL_TABLE_HEADER =
   '| 英文名 | 中文名 | 符号 | 类别 | 形态 | 组成 | 出处 | 证据 | 语言键 | 备注 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
 
-const TERM_TABLE_HEADER = '| 英文名 | 中文名 | 域 | 语言键 | 关联 | 备注 |\n| --- | --- | --- | --- | --- | --- |';
+const TERM_TABLE_HEADER =
+  '| 英文名 | 中文名 | 域 | 构词模板 | 尾字消重 | 语言键 | 关联 | 备注 |\n| --- | --- | --- | --- | --- | --- | --- | --- |';
 
 const GENERATED_NOTE = [
-  '> 本文件由 `kb render-md` 从 `knowledge/materials.jsonl` 与',
-  '> `knowledge/material-derivations.json` 自动生成，请勿手改；需要修改请改 JSONL 后重新导出。',
+  '> 本文件由 `kb render-md` 从 `knowledge/materials.jsonl`、`knowledge/glossary.jsonl` 与',
+  '> `knowledge/*-derivations.json` 自动生成，请勿手改；需要修改请改源文件后重新导出。',
 ];
 
 /** Markdown 表格单元格转义：竖线与换行会破坏表格。 */
@@ -144,9 +154,9 @@ function keysCell(keys: { gt6?: string[]; gt6ce?: string[]; gt6w?: string[] } | 
   return all.length === 0 ? '—' : all.map((key) => `\`${key}\``).join(' ');
 }
 
-function mtRefLabel(mtRef: string): string {
-  const matched = /([^/#]+)#L\d+$/.exec(mtRef);
-  return matched?.[1] ?? 'MT.java';
+function sourceRefLabel(ref: string, fallback: string): string {
+  const matched = /([^/#]+)#L\d+$/.exec(ref);
+  return matched?.[1] ?? fallback;
 }
 
 function materialNotesCell(record: MaterialRecord): string {
@@ -158,7 +168,9 @@ function materialNotesCell(record: MaterialRecord): string {
   if (record.allowSameZhReason) parts.push(`同中文名登记：${record.allowSameZhReason}`);
   if (record.targets.numericId !== undefined) parts.push(`数值 ID：${record.targets.numericId}`);
   parts.push(PARITY_TITLES[record.targets.gt6ce]);
-  if (record.targets.mtRef) parts.push(`GT6 收录：[${mtRefLabel(record.targets.mtRef)}](${record.targets.mtRef})`);
+  if (record.targets.mtRef) {
+    parts.push(`GT6 收录：[${sourceRefLabel(record.targets.mtRef, 'MT.java')}](${record.targets.mtRef})`);
+  }
   if (record.targets.modTag) parts.push(`mod 标签：${record.targets.modTag}`);
   return joinCell(parts);
 }
@@ -179,16 +191,45 @@ function materialRow(record: MaterialRecord): string {
   return `| ${columns.join(' | ')} |`;
 }
 
+function patternCell(record: GlossaryRecord): string {
+  if (!record.pattern) return '—';
+  if (record.pattern.en) return cell(`\`${record.pattern.en}\` → \`${record.pattern.zh}\``);
+  return cell(`\`${record.pattern.zh}\``);
+}
+
+function dedupSuffixCell(record: GlossaryRecord): string {
+  const suffixes = record.dedupSuffix ?? [];
+  return suffixes.length === 0 ? '—' : suffixes.map((suffix) => `\`${cell(suffix)}\``).join(' ');
+}
+
+function termNotesCell(record: GlossaryRecord): string {
+  const parts: string[] = [`准入：${record.admission}`];
+  if (record.notes) parts.push(record.notes);
+  if (record.allowSameZhReason) parts.push(`同中文名登记：${record.allowSameZhReason}`);
+  if (record.opRef) {
+    parts.push(`源码：[${sourceRefLabel(record.opRef, 'OP.java')}](${record.opRef})`);
+  }
+  return joinCell(parts);
+}
+
 function termRow(record: GlossaryRecord, domainTitle: string): string {
+  const aliases = record.en.aliases ?? [];
+  const english = aliases.length === 0 ? record.en.canonical : `${record.en.canonical}（别名：${aliases.join(', ')}）`;
+  const zhAliases = record.zh.aliases ?? [];
   const legacy = legacyParts(record.zh.legacy ?? []);
-  const chinese = legacy.length === 0 ? record.zh.canonical : `${record.zh.canonical}（${legacy.join('；')}）`;
+  const zhExtras: string[] = [];
+  if (zhAliases.length > 0) zhExtras.push(`别名：${zhAliases.join(', ')}`);
+  zhExtras.push(...legacy);
+  const chinese = zhExtras.length === 0 ? record.zh.canonical : `${record.zh.canonical}（${zhExtras.join('；')}）`;
   const columns = [
-    cell(record.en.canonical),
+    cell(english),
     cell(chinese),
     domainTitle,
+    patternCell(record),
+    dedupSuffixCell(record),
     keysCell(record.keys),
     cell((record.seeAlso ?? []).join(', ') || '—'),
-    joinCell([record.notes ?? '', record.allowSameZhReason ? `同中文名登记：${record.allowSameZhReason}` : '']),
+    termNotesCell(record),
   ];
   return `| ${columns.join(' | ')} |`;
 }
@@ -287,6 +328,57 @@ function renderDerivations(knowledgeBase: KnowledgeBase): string {
       '',
     );
   }
+  const { glossaryDerivations } = knowledgeBase;
+  if (glossaryDerivations !== undefined) {
+    const prefixGroups = groupBy(glossaryDerivations.excludedPrefixes, (entry) => entry.category);
+    const prefixSummaryRows = EXCLUDED_PREFIX_CATEGORY_ORDER.filter((category) => prefixGroups.has(category)).map(
+      (category) =>
+        `| \`${category}\` | ${EXCLUDED_PREFIX_CATEGORY_TITLES[category]} | ${prefixGroups.get(category)!.length} |`,
+    );
+    lines.push('## 规则术语排除与多参数模板（glossary-derivations）', '');
+    if (prefixSummaryRows.length > 0) {
+      lines.push(
+        '### 排除矿辞前缀分类统计（excludedPrefixes）',
+        '',
+        '| 分类 | 说明 | 键数 |',
+        '| --- | --- | ---: |',
+        ...prefixSummaryRows,
+        '',
+      );
+    }
+    if (glossaryDerivations.multiArgTemplates.length > 0) {
+      lines.push(
+        '### GT6CE 多参数复合模板（multiArgTemplates）',
+        '',
+        '| 语言键 | 英文模板 | 中文模板 | 说明 |',
+        '| --- | --- | --- | --- |',
+        ...glossaryDerivations.multiArgTemplates.map(
+          (entry) => `| \`${entry.key}\` | \`${cell(entry.en)}\` | \`${cell(entry.zh)}\` | ${cell(entry.reason)} |`,
+        ),
+        '',
+      );
+    }
+    if (glossaryDerivations.excludedTemplates.length > 0) {
+      lines.push(
+        '### 排除参数化模板组（excludedTemplates）',
+        '',
+        '| 键数 | 说明 |',
+        '| ---: | --- |',
+        ...glossaryDerivations.excludedTemplates.map((group) => `| ${group.keys.length} | ${cell(group.reason)} |`),
+        '',
+      );
+    }
+    if (glossaryDerivations.excludedTagParts.length > 0) {
+      lines.push(
+        '### 排除部件标签组（excludedTagParts）',
+        '',
+        '| 键数 | 说明 |',
+        '| ---: | --- |',
+        ...glossaryDerivations.excludedTagParts.map((group) => `| ${group.keys.length} | ${cell(group.reason)} |`),
+        '',
+      );
+    }
+  }
   return lines.join('\n');
 }
 
@@ -334,11 +426,24 @@ function renderIndex(knowledgeBase: KnowledgeBase): string {
     fileRows.push(`| [glossary.md](glossary.md) | 规则术语总表，${glossary.length} 条，按域分节 |`);
   }
   fileRows.push(
-    `| [derivations.md](derivations.md) | 规则派生族（${derivations.families.length}）、内部占位键与阶段一冻结修饰词 |`,
+    `| [derivations.md](derivations.md) | 规则派生族（${derivations.families.length}）、内部占位键与术语排除/多参配置 |`,
   );
 
+  const glossaryDomainSection: string[] = [];
+  if (glossary.length > 0) {
+    const domainCounts = groupBy(glossary, (record) => record.domain);
+    const domainTable = [
+      '| 域 | 条目数 |',
+      '| --- | ---: |',
+      ...GLOSSARY_DOMAIN_ORDER.filter((domain) => domainCounts.has(domain)).map(
+        (domain) => `| ${GLOSSARY_DOMAIN_TITLES[domain]} | ${domainCounts.get(domain)!.length} |`,
+      ),
+    ].join('\n');
+    glossaryDomainSection.push('## 规则术语域分布', '', domainTable, '');
+  }
+
   return [
-    '# 材料知识库导出',
+    '# 材料与规则术语知识库导出',
     '',
     ...GENERATED_NOTE,
     '',
@@ -352,6 +457,7 @@ function renderIndex(knowledgeBase: KnowledgeBase): string {
     '',
     categoryTable,
     '',
+    ...glossaryDomainSection,
     '## 准入来源分布',
     '',
     admissionTable,
