@@ -1180,10 +1180,10 @@
 {"id":"machine-heavy-weight-o-meter-sensor","domain":"machine","keys":{"gt6":["gt.multitileentity.31012"],"gt6ce":["block.gt6ce.sensor_weightometric"]},"en":{"canonical":"Heavy Weight-O-Meter Sensor"},"zh":{"canonical":"重量级质量传感器"}}
 {"id":"machine-implosion-compressor","domain":"machine","keys":{"gt6":["gt.multitileentity.17110"],"gt6ce":["block.gt6ce.implosion_compressor_main"]},"en":{"canonical":"Implosion Compressor"},"zh":{"canonical":"聚爆压缩机"}}
 {"id":"machine-ingots","domain":"machine","keys":{"gt6":["gt.multitileentity.32084"],"gt6ce":["block.gt6ce.ingot_pile"]},"en":{"canonical":"Ingots"},"zh":{"canonical":"锭"}}
-{"id":"machine-inventory-and-tank-bridge","domain":"machine","keys":{"gt6":["gt.multitileentity.30502"],"gt6ce":["block.gt6ce.inventory_tank_bridge"]},"en":{"canonical":"Inventory and Tank Bridge"},"zh":{"canonical":"物品栏与水箱扩展桥"}}
-{"id":"machine-inventory-and-tank-extender","domain":"machine","keys":{"gt6":["gt.multitileentity.30002"],"gt6ce":["block.gt6ce.inventory_tank_extender"]},"en":{"canonical":"Inventory and Tank Extender"},"zh":{"canonical":"物品栏、水箱中继器"}}
-{"id":"machine-inventory-bridge","domain":"machine","keys":{"gt6":["gt.multitileentity.30500"],"gt6ce":["block.gt6ce.inventory_bridge"]},"en":{"canonical":"Inventory Bridge"},"zh":{"canonical":"物品栏扩展桥"}}
-{"id":"machine-inventory-extender","domain":"machine","keys":{"gt6":["gt.multitileentity.30000"],"gt6ce":["block.gt6ce.inventory_extender"]},"en":{"canonical":"Inventory Extender"},"zh":{"canonical":"物品栏中继器"}}
+{"id":"machine-inventory-and-tank-bridge","domain":"machine","keys":{"gt6":["gt.multitileentity.30502"],"gt6ce":["block.gt6ce.inventory_tank_bridge"]},"en":{"canonical":"Inventory and Tank Bridge"},"zh":{"canonical":"物品与流体跨接桥"}}
+{"id":"machine-inventory-and-tank-extender","domain":"machine","keys":{"gt6":["gt.multitileentity.30002"],"gt6ce":["block.gt6ce.inventory_tank_extender"]},"en":{"canonical":"Inventory and Tank Extender"},"zh":{"canonical":"物品与流体中继器"}}
+{"id":"machine-inventory-bridge","domain":"machine","keys":{"gt6":["gt.multitileentity.30500"],"gt6ce":["block.gt6ce.inventory_bridge"]},"en":{"canonical":"Inventory Bridge"},"zh":{"canonical":"物品跨接桥"}}
+{"id":"machine-inventory-extender","domain":"machine","keys":{"gt6":["gt.multitileentity.30000"],"gt6ce":["block.gt6ce.inventory_extender"]},"en":{"canonical":"Inventory Extender"},"zh":{"canonical":"物品中继器"}}
 {"id":"machine-ironwood-barrel","domain":"machine","keys":{"gt6":["gt.multitileentity.32734"],"gt6ce":["block.gt6ce.wood_barrel_ironwood"]},"en":{"canonical":"Ironwood Barrel"},"zh":{"canonical":"铁木储罐"}}
 {"id":"machine-ironwood-item-barrel","domain":"machine","keys":{"gt6":["gt.multitileentity.6997"],"gt6ce":["block.gt6ce.item_barrel_ironwood"]},"en":{"canonical":"Ironwood Item Barrel"},"zh":{"canonical":"铁木储物桶"}}
 {"id":"machine-item-o-meter-sensor","domain":"machine","keys":{"gt6":["gt.multitileentity.31004"],"gt6ce":["block.gt6ce.sensor_itemometer"]},"en":{"canonical":"Item-O-Meter Sensor"},"zh":{"canonical":"库存数量传感器"}}
@@ -1292,15 +1292,15 @@
 {"id":"machine-super-heavy-weight-o-meter-sensor","domain":"machine","keys":{"gt6":["gt.multitileentity.31013"],"gt6ce":["block.gt6ce.sensor_weightometer_super_heavy"]},"en":{"canonical":"Super Heavy Weight-O-Meter Sensor"},"zh":{"canonical":"超重量级质量传感器"}}
 {"id":"machine-supporter-certificate","domain":"machine","keys":{"gt6":["gt.multitileentity.32764"]},"en":{"canonical":"Supporter Certificate"},"zh":{"canonical":"赞助者证书"}}
 {"id":"machine-tachometer-sensor","domain":"machine","keys":{"gt6":["gt.multitileentity.31019"],"gt6ce":["block.gt6ce.sensor_tachometer"]},"en":{"canonical":"Tachometer Sensor"},"zh":{"canonical":"转速传感器"}}
-{"id":"machine-tank-bridge","domain":"machine","keys":{"gt6":["gt.multitileentity.30501"],"gt6ce":["block.gt6ce.tank_bridge"]},"en":{"canonical":"Tank Bridge"},"zh":{"canonical":"水箱扩展桥"}}
-{"id":"machine-tank-extender","domain":"machine","keys":{"gt6":["gt.multitileentity.30001"],"gt6ce":["block.gt6ce.tank_extender"]},"en":{"canonical":"Tank Extender"},"zh":{"canonical":"水箱中继器"}}
+{"id":"machine-tank-bridge","domain":"machine","keys":{"gt6":["gt.multitileentity.30501"],"gt6ce":["block.gt6ce.tank_bridge"]},"en":{"canonical":"Tank Bridge"},"zh":{"canonical":"流体跨接桥"}}
+{"id":"machine-tank-extender","domain":"machine","keys":{"gt6":["gt.multitileentity.30001"],"gt6ce":["block.gt6ce.tank_extender"]},"en":{"canonical":"Tank Extender"},"zh":{"canonical":"流体中继器"}}
 {"id":"machine-tapped-maple","domain":"machine","keys":{"gt6":["gt.multitileentity.32761"],"gt6ce":["block.gt6ce.log_hole_maple","block.gt6ce.log_sap_maple","block.gt6ce.tapped_maple"]},"en":{"canonical":"Tapped Maple"},"zh":{"canonical":"开孔的枫树原木"}}
 {"id":"machine-tapped-rainbowood","domain":"machine","keys":{"gt6":["gt.multitileentity.32760"],"gt6ce":["block.gt6ce.log_hole_rainbowood","block.gt6ce.log_sap_rainbowood","block.gt6ce.tapped_rainbowood"]},"en":{"canonical":"Tapped Rainbowood"},"zh":{"canonical":"开孔的彩虹树原木"}}
 {"id":"machine-thermometer-sensor","domain":"machine","keys":{"gt6":["gt.multitileentity.31000"],"gt6ce":["block.gt6ce.sensor_thermometer"]},"en":{"canonical":"Thermometer Sensor"},"zh":{"canonical":"温度传感器"}}
 {"id":"machine-thermos-can","domain":"machine","keys":{"gt6":["gt.multitileentity.32737"],"gt6ce":["block.gt6ce.fluid_thermos"]},"en":{"canonical":"Thermos Can"},"zh":{"canonical":"保温杯"}}
 {"id":"machine-tps-sensor","domain":"machine","keys":{"gt6":["gt.multitileentity.31016"],"gt6ce":["block.gt6ce.sensor_tpsmeter"]},"en":{"canonical":"TPS Sensor"},"zh":{"canonical":"TPS传感器"}}
 {"id":"machine-tungsten-thermos-can","domain":"machine","keys":{"gt6":["gt.multitileentity.32113"]},"en":{"canonical":"Tungsten Thermos Can"},"zh":{"canonical":"钨保温杯"}}
-{"id":"machine-universal-bridge","domain":"machine","keys":{"gt6":["gt.multitileentity.30755"],"gt6ce":["block.gt6ce.universal_bridge"]},"en":{"canonical":"Universal Bridge"},"zh":{"canonical":"通用扩展桥"}}
+{"id":"machine-universal-bridge","domain":"machine","keys":{"gt6":["gt.multitileentity.30755"],"gt6ce":["block.gt6ce.universal_bridge"]},"en":{"canonical":"Universal Bridge"},"zh":{"canonical":"通用跨接桥"}}
 {"id":"machine-universal-extender","domain":"machine","keys":{"gt6":["gt.multitileentity.30255"],"gt6ce":["block.gt6ce.universal_extender"]},"en":{"canonical":"Universal Extender"},"zh":{"canonical":"通用中继器"}}
 {"id":"machine-universal-plant-pot","domain":"machine","keys":{"gt6":["gt.multitileentity.32065"],"gt6ce":["block.gt6ce.plant_pot"]},"en":{"canonical":"Universal Plant Pot"},"zh":{"canonical":"万能花盆"}}
 {"id":"machine-usb-switch","domain":"machine","keys":{"gt6":["gt.multitileentity.19000"],"gt6ce":["block.gt6ce.usb_switch"]},"en":{"canonical":"USB Switch"},"zh":{"canonical":"USB开关"}}
@@ -1430,7 +1430,7 @@
 {"id":"tab-dynamos","domain":"tab","keys":{"gt6":["itemGroup.gt.multitileentity.10111"],"gt6ce":["itemGroup.gt6ce.dynamos"]},"en":{"canonical":"Dynamos"},"zh":{"canonical":"发电机"}}
 {"id":"tab-electric-wires","domain":"tab","keys":{"gt6":["itemGroup.gt.multitileentity.28366"],"gt6ce":["itemGroup.gt6ce.wires"]},"en":{"canonical":"Electric Wires"},"zh":{"canonical":"电缆"}}
 {"id":"tab-engines","domain":"tab","keys":{"gt6":["itemGroup.gt.multitileentity.1304"],"gt6ce":["itemGroup.gt6ce.engines"]},"en":{"canonical":"Engines"},"zh":{"canonical":"动能引擎"}}
-{"id":"tab-extenders","domain":"tab","keys":{"gt6":["itemGroup.gt.multitileentity.30000"],"gt6ce":["itemGroup.gt6ce.extenders"]},"en":{"canonical":"Extenders"},"zh":{"canonical":"过滤器"}}
+{"id":"tab-extenders","domain":"tab","keys":{"gt6":["itemGroup.gt.multitileentity.30000"],"gt6ce":["itemGroup.gt6ce.extenders"]},"en":{"canonical":"Extenders"},"zh":{"canonical":"中继器"}}
 {"id":"tab-fluid-containers","domain":"tab","keys":{"gt6":["itemGroup.gt.multitileentity.32719"],"gt6ce":["itemGroup.gt6ce.fluid_containers"]},"en":{"canonical":"Fluid Containers"},"zh":{"canonical":"流体储存设备"}}
 {"id":"tab-fluid-pipes","domain":"tab","keys":{"gt6":["itemGroup.gt.multitileentity.26142"],"gt6ce":["itemGroup.gt6ce.pipes"]},"en":{"canonical":"Fluid Pipes"},"zh":{"canonical":"流体管道"}}
 {"id":"tab-gregtech-books","domain":"tab","keys":{"gt6":["itemGroup.gt.multiitem.books"],"gt6ce":["itemGroup.gt6ce.books"]},"en":{"canonical":"GregTech: Books"},"zh":{"canonical":"泛银河格雷科技出版社"}}
