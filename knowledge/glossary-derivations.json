@@ -1408,13 +1408,13 @@
     {
       "key": "block.gt6ce.stone",
       "en": "%s %s",
-      "zh": "%s %s",
+      "zh": "%s%s",
       "reason": "GT6CE 双参数石料变体拼接模板（石材 + 方块变体），与 GT6 oredict.prefix.stone 语义解耦。"
     },
     {
       "key": "item.gt6ce.colored_panel",
       "en": "%1$s %2$s",
-      "zh": "%1$s %2$s",
+      "zh": "%1$s%2$s",
       "reason": "GT6CE 双参数染色面板拼接模板（颜色 + 面板类型），非单材料矿辞前缀。"
     }
   ],
