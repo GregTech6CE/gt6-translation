@@ -26,6 +26,9 @@ npm --prefix packages/node run kb:reconcile
 # GT6CE zh_cn.json 漂移校验与增量同步
 npm --prefix packages/node run kb:sync-gt6ce -- --check
 npm --prefix packages/node run kb:sync-gt6ce -- --write
+
+# 无头提取 GT6（1.7.10）纯净英文 GregTech.lang（需本机 Java 8 + javac）
+npm --prefix packages/node run extract:gt6 -- --jar <path/to/gregtech.jar>
 ```
 
 ## 写入与校验守则

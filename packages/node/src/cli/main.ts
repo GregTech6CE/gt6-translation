@@ -1,4 +1,5 @@
 import { runGate, runGenerate, runHash, runLint, runParity } from './commands';
+import { runExtract } from './extract';
 import { runKb } from './kb';
 import { runPerf } from './perf';
 
@@ -30,6 +31,9 @@ try {
     case 'kb':
       code = await runKb(rest);
       break;
+    case 'extract':
+      code = await runExtract(rest);
+      break;
     case 'help':
     case '--help':
     case '-h':
@@ -58,5 +62,6 @@ function printUsage(): void {
   hash       生成并输出 sha256 前 16 位
   perf       性能记录；--compare 对比最近两次记录
   gate       lint + parity + hash + kb (validate --strict / reconcile) + perf
-  kb         材料与术语知识库：validate / reconcile / query / render-md / sync-gt6ce`);
+  kb         材料与术语知识库：validate / reconcile / query / render-md / sync-gt6ce
+  extract    无头提取 GT6（1.7.10）纯净英文 GregTech.lang 语料（extract gt6 --jar <jar>）`);
 }
