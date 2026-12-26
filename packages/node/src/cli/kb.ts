@@ -263,6 +263,41 @@ async function runReconcile(args: readonly string[]): Promise<number> {
   return failed ? 1 : 0;
 }
 
+/** 将单条查询命中格式化为紧凑单行，便于快速核对规范译名、语言键与弃用旧译。 */
+export function formatCompactHit(hit: QueryHit): string {
+  const tag = hit.glossary !== undefined ? `glossary:${hit.glossary.domain}` : 'material';
+  const patternSuffix = hit.glossary?.pattern?.zh ? ` (${hit.glossary.pattern.zh})` : '';
+  const parts = [`[${tag}] ${hit.id} | ${hit.en} => ${hit.zh}${patternSuffix}`];
+
+  const keys = [
+    ...new Set(
+      hit.material !== undefined
+        ? [...(hit.material.keys.gt6 ?? []), ...(hit.material.keys.gt6ce ?? []), ...(hit.material.keys.gt6w ?? [])]
+        : [
+            ...(hit.glossary?.keys?.gt6 ?? []),
+            ...(hit.glossary?.keys?.gt6ce ?? []),
+            ...(hit.glossary?.keys?.gt6w ?? []),
+          ],
+    ),
+  ];
+  if (keys.length > 0) {
+    parts.push(`keys: ${keys.join(', ')}`);
+  }
+
+  const legacyEntries = hit.material?.zh.legacy ?? hit.glossary?.zh.legacy ?? [];
+  if (legacyEntries.length > 0) {
+    const labels = legacyEntries.map((entry) => (entry.status === 'rejected' ? `${entry.text}[rejected]` : entry.text));
+    parts.push(`legacy: ${[...new Set(labels)].join(', ')}`);
+  }
+
+  const aliases = hit.material?.zh.aliases ?? hit.glossary?.zh.aliases ?? [];
+  if (aliases.length > 0) {
+    parts.push(`aliases: ${aliases.join(', ')}`);
+  }
+
+  return parts.join(' | ');
+}
+
 function describeHit(hit: QueryHit): string {
   const kindLabel = hit.kind === 'material' ? '材料' : '术语';
   const lines = [`${kindLabel} ${hit.id}：${hit.en} / ${hit.zh}（命中 ${hit.matchedOn}）`];
@@ -327,7 +362,7 @@ function extractQueryTerm(args: readonly string[]): string | undefined {
 async function runQuery(args: readonly string[]): Promise<number> {
   const term = extractQueryTerm(args);
   if (term === undefined) {
-    console.error('[kb] 用法：kb query <term> [--json] [--limit <n>]');
+    console.error('[kb] 用法：kb query <term> [--compact] [--json] [--limit <n>]');
     return 2;
   }
   const { knowledgeBase } = await loadKnowledgeBase();
@@ -342,7 +377,8 @@ async function runQuery(args: readonly string[]): Promise<number> {
     console.log(`[kb] 没有命中「${term}」`);
     return 1;
   }
-  for (const hit of hits) console.log(describeHit(hit));
+  const compact = args.includes('--compact');
+  for (const hit of hits) console.log(compact ? formatCompactHit(hit) : describeHit(hit));
   return 0;
 }
 
@@ -516,7 +552,7 @@ function printUsage(): void {
 命令：
   validate [--strict]      schema、键、出处、排序与中文撞车门禁（--strict 零 warning）
   reconcile [--gt6ce <p>]  双端对账材料域与规则术语域（--gt6ce 按当前工作目录解析）
-  query <term> [--json]    按 id/英文/中文/符号/模板/语言键检索材料与术语
+  query <term> [options]   按 id/英文/中文/符号/模板/语言键检索材料与术语（--compact 单行输出 / --json / --limit <n>）
   render-md [--out <path>] 按需导出阅读视图（默认 packages/node/dist/materials/）
   sync-gt6ce [options]     按知识库增量同步或校验 GT6CE zh_cn.json
                            选项：--en <p> --zh <p> --out <p> --report <p> --write --check`);

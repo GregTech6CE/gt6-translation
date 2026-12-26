@@ -3,7 +3,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, relative, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { validateKnowledgeBase, type MaterialDerivationsConfig, type MaterialRecord } from '@gt6tg/core';
-import { resolveGt6ceLangPath, resolveSyncGt6cePaths, resolveValidateExitCode, runKb } from '../src/cli/kb';
+import {
+  formatCompactHit,
+  resolveGt6ceLangPath,
+  resolveSyncGt6cePaths,
+  resolveValidateExitCode,
+  runKb,
+} from '../src/cli/kb';
 import { artifactRoot, repoRoot } from '../src/paths';
 
 const EMPTY_DERIVATIONS: MaterialDerivationsConfig = {
@@ -215,5 +221,62 @@ describe('kb cli sync-gt6ce', () => {
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('kb cli query --compact', () => {
+  it('将材料与术语命中格式化为单行紧凑输出并标记 rejected 旧译', () => {
+    const materialLine = formatCompactHit({
+      kind: 'material',
+      id: 'clay',
+      en: 'Clay',
+      zh: '黏土',
+      matchedOn: 'id',
+      material: sampleMaterial({
+        id: 'clay',
+        keys: { gt6: ['gt.material.Clay'], gt6ce: ['material.gt6ce.clay'] },
+        en: { canonical: 'Clay' },
+        zh: {
+          canonical: '黏土',
+          aliases: ['陶土'],
+          legacy: [{ text: '粘土', source: 'gt6-lang', status: 'legacy' }],
+        },
+      }),
+    });
+    assert.equal(
+      materialLine,
+      '[material] clay | Clay => 黏土 | keys: gt.material.Clay, material.gt6ce.clay | legacy: 粘土 | aliases: 陶土',
+    );
+    assert.equal(materialLine.includes('\n'), false);
+
+    const glossaryLine = formatCompactHit({
+      kind: 'glossary',
+      id: 'prefix-wire-fine',
+      en: 'Fine Wires',
+      zh: '细导线',
+      matchedOn: 'id',
+      glossary: {
+        id: 'prefix-wire-fine',
+        admission: 'manual:#66',
+        domain: 'prefix',
+        keys: { gt6: ['oredict.prefix.wireFine'], gt6ce: ['item.gt6ce.wire_fine'] },
+        en: { canonical: 'Fine Wires' },
+        zh: {
+          canonical: '细导线',
+          legacy: [{ text: '精细线缆', source: 'gt6-lang', status: 'rejected' }],
+        },
+        pattern: { en: 'Fine {mat} Wire', zh: '细{mat}导线' },
+      },
+    });
+    assert.equal(
+      glossaryLine,
+      '[glossary:prefix] prefix-wire-fine | Fine Wires => 细导线 (细{mat}导线) | keys: oredict.prefix.wireFine, item.gt6ce.wire_fine | legacy: 精细线缆[rejected]',
+    );
+  });
+
+  it('runKb query --compact 可正常命中材料与前缀术语', async () => {
+    assert.equal(await runKb(['query', '--compact', '--limit', '2', 'Clay']), 0);
+    assert.equal(await runKb(['query', '--compact', 'oredict.prefix.unit']), 0);
+    assert.equal(await runKb(['query', '--compact', 'oredict.prefix.itemCasing']), 0);
   });
 });

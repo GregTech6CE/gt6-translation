@@ -1,0 +1,84 @@
+name: GT6CE Drift Check
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 每周一 10:00 (UTC+8) 定时巡检 GT6CE 主分支语言键与知识库同步状态
+    - cron: '0 2 * * 1'
+
+concurrency:
+  group: gt6ce-drift-check
+  cancel-in-progress: true
+
+jobs:
+  drift-check:
+    name: GT6CE 跨仓漂移巡检
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: 安装依赖
+        run: node common/scripts/install-run-rush.js install
+
+      - name: 检出 GT6CE 语言与材料注册目录（只读 sparse-checkout）
+        uses: actions/checkout@v4
+        with:
+          repository: GregTech6CE/GregTech6
+          ref: master
+          path: .cache/GregTech6CE
+          sparse-checkout: |
+            core/src/main/resources/assets/gt6ce/lang/en_us.json
+            core/src/main/resources/assets/gt6ce/lang/zh_cn.json
+            core/src/main/resources/gt6ce/materials
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 双端键对账与同步漂移检查
+        working-directory: packages/node
+        run: |
+          set +e
+          reconcile_log="$(mktemp)"
+          sync_report="dist/gt6ce-drift-report.md"
+
+          npm run kb:reconcile -- --gt6ce ../../.cache/GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json 2>&1 | tee "$reconcile_log"
+          reconcile_code=${PIPESTATUS[0]}
+
+          npm run kb:sync-gt6ce -- --check \
+            --en ../../.cache/GregTech6CE/core/src/main/resources/assets/gt6ce/lang/en_us.json \
+            --zh ../../.cache/GregTech6CE/core/src/main/resources/assets/gt6ce/lang/zh_cn.json \
+            --report "$sync_report"
+          sync_code=$?
+
+          {
+            echo "## GT6CE 跨仓巡检结果"
+            echo ""
+            echo "- \`kb:reconcile --gt6ce\`：$( [ "$reconcile_code" -eq 0 ] && echo '✅ 通过' || echo '❌ 存在未解释或重复键' )"
+            echo "- \`kb:sync-gt6ce --check\`：$( [ "$sync_code" -eq 0 ] && echo '✅ 通过' || echo '❌ 存在漂移、死键或占位符错误' )"
+            echo ""
+            if [ "$reconcile_code" -ne 0 ]; then
+              echo "<details><summary>kb:reconcile 输出</summary>"
+              echo ""
+              echo '```text'
+              cat "$reconcile_log"
+              echo '```'
+              echo "</details>"
+              echo ""
+            fi
+            if [ -f "$sync_report" ]; then
+              cat "$sync_report"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          rm -f "$reconcile_log"
+          if [ "$reconcile_code" -ne 0 ] || [ "$sync_code" -ne 0 ]; then
+            exit 1
+          fi

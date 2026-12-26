@@ -58,5 +58,5 @@ function printUsage(): void {
   hash       生成并输出 sha256 前 16 位
   perf       性能记录；--compare 对比最近两次记录
   gate       lint + parity + hash + kb (validate --strict / reconcile) + perf
-  kb         材料知识库门禁：validate / reconcile / query / render-md`);
+  kb         材料与术语知识库：validate / reconcile / query / render-md / sync-gt6ce`);
 }
