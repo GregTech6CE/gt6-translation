@@ -6,12 +6,14 @@
  */
 import type { ZodType } from 'zod';
 import {
+  entityRecordSchema,
   glossaryDerivationsSchema,
   glossaryRecordSchema,
   materialDerivationsSchema,
   materialRecordSchema,
 } from './schema.ts';
 import type {
+  EntityRecord,
   GlossaryDerivationsConfig,
   GlossaryRecord,
   LocalizedZh,
@@ -656,18 +658,22 @@ export function validateKnowledgeBase(
   derivations: MaterialDerivationsConfig,
   glossary: readonly GlossaryRecord[] = [],
   glossaryDerivations?: GlossaryDerivationsConfig,
+  entities: readonly EntityRecord[] = [],
 ): ValidationReport {
   const issues: ValidationIssue[] = [];
   checkSchema(materials, materialRecordSchema, 'materials', issues);
   checkSchema(glossary, glossaryRecordSchema, 'glossary', issues);
+  checkSchema(entities, entityRecordSchema, 'entities', issues);
   checkSchema([derivations], materialDerivationsSchema, 'derivations', issues);
   if (glossaryDerivations !== undefined) {
     checkSchema([glossaryDerivations], glossaryDerivationsSchema, 'glossary-derivations', issues);
   }
   checkIds(materials, 'materials', issues);
   checkIds(glossary, 'glossary', issues);
+  checkIds(entities, 'entities', issues);
   const materialKeys = checkKeys(materials, 'materials', issues);
   const glossaryKeys = checkKeys(glossary, 'glossary', issues);
+  const entityKeys = checkKeys(entities, 'entities', issues);
   const { placeholderOwner, deferredModifierOwner } = checkDerivations(derivations, issues);
   const glossaryIds = new Set(glossary.map((record) => record.id));
   const glossaryDerivationOwner = checkGlossaryDerivations(glossaryDerivations, glossaryIds, issues);
@@ -675,6 +681,7 @@ export function validateKnowledgeBase(
     [
       { label: '材料', owner: materialKeys.owner },
       { label: '术语', owner: glossaryKeys.owner },
+      { label: '实体', owner: entityKeys.owner },
       { label: '冻结修饰词', owner: deferredModifierOwner },
       { label: '内部占位键', owner: placeholderOwner },
       { label: '术语排除/多参配置', owner: glossaryDerivationOwner },
@@ -686,9 +693,21 @@ export function validateKnowledgeBase(
   checkForbiddenZh(glossary, 'glossary', issues);
   checkLegacyTerms(materials, 'materials', issues);
   checkLegacyTerms(glossary, 'glossary', issues);
+  checkLegacyTerms(entities, 'entities', issues);
   checkMaterials(materials, issues);
   checkGlossary(glossary, issues);
   checkSeeAlsoReferences(materials, glossary, issues);
+
+  // entities.jsonl 同样要求严格 ASCII id 序
+  for (let index = 1; index < entities.length; index++) {
+    const prev = entities[index - 1]!.id;
+    const curr = entities[index]!.id;
+    if (prev > curr) {
+      issues.push(
+        issue('entities.unsorted', 'error', `entities.jsonl 未按 id 严格 ASCII 序排列：${prev} > ${curr}`, curr),
+      );
+    }
+  }
 
   const evidence = { verified: 0, inferred: 0, unknown: 0 };
   for (const record of materials) evidence[record.origin.evidence] += 1;
@@ -696,11 +715,13 @@ export function validateKnowledgeBase(
   const stats: ValidationStats = {
     materials: materials.length,
     glossary: glossary.length,
+    ...(entities.length > 0 ? { entities: entities.length } : {}),
     families: derivations.families.length,
     internalPlaceholders: derivations.internalPlaceholders.reduce((total, entry) => total + entry.keys.length, 0),
     deferredModifiers: (derivations.deferredModifiers ?? []).reduce((total, entry) => total + entry.keys.length, 0),
     materialKeys: materialKeys.total,
     glossaryKeys: glossaryKeys.total,
+    ...(entityKeys.total > 0 ? { entityKeys: entityKeys.total } : {}),
     glossaryExcludedKeys: glossaryDerivationOwner.size,
     evidence,
   };

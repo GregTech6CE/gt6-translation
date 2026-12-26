@@ -6,8 +6,10 @@
 
 - **`knowledge/` 当前已纳管**：
   - `knowledge/materials.jsonl`：全部材料规范名、化学符号、组成、出处与语言键映射；
-  - `knowledge/glossary.jsonl` & `knowledge/glossary-derivations.json`：矿辞形态前缀（`prefix`）、等级词（`tier`）、修饰词（`affix`）、多参数/域特化模板与部分 UI 词。
-- **`knowledge/` 当前尚未纳管**：机器、多方块、覆盖板、独立工具/物品与长句 tooltip 仍分存于 `packages/node/project.jsonc`、`packages/legacy/workplace/zh/GregTech.fallback.lang`（1.7.10）及 `GregTech6CE/.../lang/zh_cn.json`（GT6CE），待后续多目标实体表迁移收口。
+  - `knowledge/glossary.jsonl` & `knowledge/glossary-derivations.json`：矿辞形态前缀（`prefix`）、等级词（`tier`）、修饰词（`affix`）、多参数/域特化模板与部分 UI 词；
+  - `knowledge/entities.jsonl`：跨端共享的非模板实体名词（机器/多方块、覆盖板、工具、独立物品、方块、配方类别、页签、流体）；
+  - `knowledge/mojang-eras.json`：多时期 Mojang 官方简体中文译名档位（`mc-1.7.10` / `mc-1.12.2` / `mc-1.20.1+`）。
+- **`corpus/gt6-1.7.10/`**：1.7.10 纯净英文源（由 `extract:gt6` 无头提取）、1.7.10 专属静态覆盖层（`overlay.lang`）及冻结第三方附属叠加层（`addons/*.lang`）。
 
 ## 常用命令（一律走 CLI，无需裸读大 JSONL）
 
@@ -29,6 +31,10 @@ npm --prefix packages/node run kb:sync-gt6ce -- --write
 
 # 无头提取 GT6（1.7.10）纯净英文 GregTech.lang（需本机 Java 8 + javac）
 npm --prefix packages/node run extract:gt6 -- --jar <path/to/gregtech.jar>
+
+# 知识库驱动生成 GT6（1.7.10）多时期汉化（可选 --addons all 叠加冻结第三方附属）
+npm --prefix packages/node run generate:gt6 -- --era mc-1.7.10
+npm --prefix packages/node run generate:gt6 -- --era mc-1.7.10 --addons all
 ```
 
 ## 写入与校验守则

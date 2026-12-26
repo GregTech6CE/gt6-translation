@@ -29,7 +29,8 @@ export type SyncChangeSource =
   | 'material-slot-dedup'
   | 'glossary'
   | 'glossary-domain-template'
-  | 'glossary-multi-arg-template';
+  | 'glossary-multi-arg-template'
+  | 'entity';
 
 /** 单条变更记录。 */
 export interface SyncGt6ceChange {
@@ -394,6 +395,20 @@ export function syncGt6ceLang(
     }
   }
 
+  // 4.5 轻量跨端实体表（entities.jsonl）
+  for (const record of knowledgeBase.entities ?? []) {
+    for (const key of record.keys.gt6ce ?? []) {
+      if (!Object.hasOwn(enUs, key) || enOverlay.has(key)) continue;
+      const enVal = enUs[key]!;
+      const value = record.zh.canonical;
+      const parityError = validateJavaPlaceholderParity(key, enVal, value);
+      if (parityError !== undefined) {
+        placeholderErrors.push({ key, en: enVal, zh: value, message: parityError });
+      }
+      enOverlay.set(key, { value, source: 'entity', recordId: record.id });
+    }
+  }
+
   // 5. 按 en_us.json 顺序组装共享键，随后按 ASCII 字典序追加 locale-only 键
   const entries: Record<string, string> = {};
   const changes: SyncGt6ceChange[] = [];
@@ -556,6 +571,7 @@ export function renderSyncGt6ceReport(
       title: '规则术语与模板变更',
       sources: ['glossary', 'glossary-domain-template', 'glossary-multi-arg-template'],
     },
+    { title: '跨端实体名变更', sources: ['entity'] },
   ];
   for (const section of sections) {
     const items = result.changes.filter((item) => section.sources.includes(item.source));

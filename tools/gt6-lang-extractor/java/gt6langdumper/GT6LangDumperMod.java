@@ -62,10 +62,12 @@ public class GT6LangDumperMod {
 
                 // 2. Expand mod-gated GT6-native hosted ore block prefixes (BLOCK_BASED + STANDARD_ORE)
                 //    whose PrefixBlock was skipped because optional host mods are not installed.
+                //    Use size() < 50 instead of isEmpty() because GT_API_Post registers 1 compat target
+                //    (e.g. Moonstone on OP.oreMoon) even when the full PrefixBlock is skipped.
                 if (expandOres
                         && prefix.contains(TD.Prefix.BLOCK_BASED)
                         && prefix.contains(TD.Prefix.STANDARD_ORE)
-                        && prefix.mRegisteredItems.isEmpty()) {
+                        && prefix.mRegisteredItems.size() < 50) {
                     expandedOrePrefixes++;
                     LanguageHandler.add(
                             "oredict." + prefix.dat(MT.Empty).toString(),

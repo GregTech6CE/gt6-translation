@@ -1,0 +1,12 @@
+{
+  "gt6Version": "6.17.07",
+  "jarName": "gregtech_1.7.10-6.17.07.jar",
+  "jarSha256": "f3ec5b8de8fe23e2e14f5c25c946231bb3a28eee17e0417615b39bcb01eca6a2",
+  "expandOres": true,
+  "totalKeys": 125704,
+  "materials": 2215,
+  "prefixes": 468,
+  "expandedOrePrefixes": 57,
+  "expandedOreKeys": 35682,
+  "extractedAt": "2026-12-26T21:25:13.635Z"
+}

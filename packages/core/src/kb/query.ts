@@ -5,6 +5,7 @@
  */
 import {
   formatComposition,
+  type EntityRecord,
   type GlossaryRecord,
   type KnowledgeBase,
   type MaterialRecord,
@@ -117,7 +118,27 @@ function glossaryCandidates(record: GlossaryRecord, term: string): Candidate[] {
   );
 }
 
-const KIND_ORDER: Record<QueryHit['kind'], number> = { material: 0, glossary: 1 };
+function entityCandidates(record: EntityRecord, term: string): Candidate[] {
+  const fields: Array<[string, string]> = [
+    ['id', record.id],
+    ['en.canonical', record.en.canonical],
+    ['zh.canonical', record.zh.canonical],
+  ];
+  for (const alias of record.en.aliases ?? []) fields.push(['en.aliases', alias]);
+  for (const alias of record.zh.aliases ?? []) fields.push(['zh.aliases', alias]);
+  for (const entry of record.zh.legacy ?? []) fields.push(['zh.legacy', entry.text]);
+  for (const [namespace, keys] of Object.entries(record.keys)) {
+    for (const key of keys ?? []) fields.push([`keys.${namespace}`, key]);
+  }
+  fields.push(['domain', record.domain]);
+
+  return candidatesOf('entity', record.id, record.en.canonical, record.zh.canonical, fields, term).map((candidate) => ({
+    ...candidate,
+    hit: { ...candidate.hit, entity: record },
+  }));
+}
+
+const KIND_ORDER: Record<QueryHit['kind'], number> = { material: 0, glossary: 1, entity: 2 };
 
 /** 检索知识库；同一实体只返回一次，取最高分字段。 */
 export function queryKnowledgeBase(knowledgeBase: KnowledgeBase, term: string, options: QueryOptions = {}): QueryHit[] {
@@ -131,6 +152,9 @@ export function queryKnowledgeBase(knowledgeBase: KnowledgeBase, term: string, o
   }
   if (domain === 'all' || domain === 'glossary') {
     for (const record of knowledgeBase.glossary) candidates.push(...glossaryCandidates(record, normalized));
+  }
+  if (domain === 'all' || domain === 'entity') {
+    for (const record of knowledgeBase.entities ?? []) candidates.push(...entityCandidates(record, normalized));
   }
 
   const best = new Map<string, Candidate>();

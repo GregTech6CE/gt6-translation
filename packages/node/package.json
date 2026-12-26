@@ -13,6 +13,7 @@
     "dev": "npm run build:web && npm run build:worker && tsx watch src/index.ts",
     "start": "npm run build:web && npm run build:worker && tsx src/index.ts",
     "generate": "npm run build:worker && tsx src/cli/main.ts generate",
+    "generate:gt6": "tsx src/cli/main.ts generate-gt6",
     "lint:config": "tsx src/cli/main.ts lint",
     "parity": "npm run build:worker && tsx src/cli/main.ts parity",
     "hash": "npm run build:worker && tsx src/cli/main.ts hash",

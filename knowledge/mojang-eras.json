@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "description": "Mojang 官方简体中文多时期译名档位（#52）。知识库正文统一以 mc-1.20.1+ 为规范基准，生成旧版本目标时按本表顺序转换。",
+  "canonicalEra": "mc-1.20.1+",
+  "profiles": {
+    "mc-1.7.10": {
+      "label": "Minecraft 1.7.10",
+      "description": "还原 1.7.10 时期 Mojang 简体中文与传统社区通行用词（粘土、萤石、半砖、地狱、史莱姆球/粘液）。"
+    },
+    "mc-1.12.2": {
+      "label": "Minecraft 1.12.2",
+      "description": "对齐 1.12.2 时期 Mojang 简体中文（台阶、陶瓦、粘液球、粘土、萤石、地狱岩/地狱砖/地狱疣）。"
+    },
+    "mc-1.20.1+": {
+      "label": "Minecraft 1.20.1+",
+      "description": "对齐 1.20.1+ 现代 Mojang 官方简体中文（黏土、荧石、台阶、下界、陶瓦、黏液球/黏液/黏性）。"
+    }
+  },
+  "rules": [
+    {
+      "id": "terracotta",
+      "en": "Terracotta",
+      "canonical": "陶瓦",
+      "variants": {
+        "mc-1.7.10": "硬化粘土",
+        "mc-1.12.2": "陶瓦",
+        "mc-1.20.1+": "陶瓦"
+      },
+      "note": "1.12 之前原版称为硬化粘土，1.12 起更名为陶瓦。"
+    },
+    {
+      "id": "slimeball",
+      "en": "Slimeball",
+      "canonical": "黏液球",
+      "variants": {
+        "mc-1.7.10": "史莱姆球",
+        "mc-1.12.2": "粘液球",
+        "mc-1.20.1+": "黏液球"
+      },
+      "note": "须排在 slime-mucus 之前，避免先将「黏液」改写为「粘液」而错过「史莱姆球」。"
+    },
+    {
+      "id": "slime-mucus",
+      "en": "Slime",
+      "canonical": "黏液",
+      "variants": {
+        "mc-1.7.10": "粘液",
+        "mc-1.12.2": "粘液",
+        "mc-1.20.1+": "黏液"
+      }
+    },
+    {
+      "id": "sticky",
+      "en": "Sticky",
+      "canonical": "黏性",
+      "variants": {
+        "mc-1.7.10": "粘性",
+        "mc-1.12.2": "粘性",
+        "mc-1.20.1+": "黏性"
+      }
+    },
+    {
+      "id": "clay",
+      "en": "Clay",
+      "canonical": "黏土",
+      "variants": {
+        "mc-1.7.10": "粘土",
+        "mc-1.12.2": "粘土",
+        "mc-1.20.1+": "黏土"
+      }
+    },
+    {
+      "id": "glowstone",
+      "en": "Glowstone",
+      "canonical": "荧石",
+      "variants": {
+        "mc-1.7.10": "萤石",
+        "mc-1.12.2": "萤石",
+        "mc-1.20.1+": "荧石"
+      }
+    },
+    {
+      "id": "slab",
+      "en": "Slab",
+      "canonical": "台阶",
+      "variants": {
+        "mc-1.7.10": "半砖",
+        "mc-1.12.2": "台阶",
+        "mc-1.20.1+": "台阶"
+      }
+    },
+    {
+      "id": "netherrack",
+      "en": "Netherrack",
+      "canonical": "下界岩",
+      "variants": {
+        "mc-1.7.10": "地狱岩",
+        "mc-1.12.2": "地狱岩",
+        "mc-1.20.1+": "下界岩"
+      }
+    },
+    {
+      "id": "nether-brick",
+      "en": "Nether Brick",
+      "canonical": "下界砖",
+      "variants": {
+        "mc-1.7.10": "地狱砖",
+        "mc-1.12.2": "地狱砖",
+        "mc-1.20.1+": "下界砖"
+      }
+    },
+    {
+      "id": "nether-wart",
+      "en": "Nether Wart",
+      "canonical": "下界疣",
+      "variants": {
+        "mc-1.7.10": "地狱疣",
+        "mc-1.12.2": "地狱疣",
+        "mc-1.20.1+": "下界疣"
+      }
+    },
+    {
+      "id": "nether",
+      "en": "Nether",
+      "canonical": "下界",
+      "variants": {
+        "mc-1.7.10": "地狱",
+        "mc-1.12.2": "下界",
+        "mc-1.20.1+": "下界"
+      },
+      "excludeSubstrings": ["下界合金", "下界之星", "下界石英", "地狱皮木", "狱炎石"],
+      "note": "1.7.10 原版中「下界之星」「下界石英」与现代引入的「下界合金」均保持「下界」，「地狱皮木」为 Biomes O' Plenty 木材专名，「狱炎石」防止「末地+狱炎石」跨词边界误判，其余地狱维度构词统一按时期映射。"
+    }
+  ]
+}

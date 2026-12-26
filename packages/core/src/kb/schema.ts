@@ -9,6 +9,9 @@ import type {
   CeParityStatus,
   DeferredModifier,
   DerivationFamily,
+  EntityDomain,
+  EntityRecord,
+  EraProfileId,
   EvidenceLevel,
   ExcludedPrefixCategory,
   ExcludedPrefixEntry,
@@ -28,6 +31,9 @@ import type {
   MaterialState,
   MaterialSymbol,
   MaterialTrait,
+  MojangEraProfileMeta,
+  MojangEraRule,
+  MojangErasConfig,
   OriginKind,
   TemplateMaterialDomain,
 } from './types.ts';
@@ -327,7 +333,64 @@ export const materialDerivationsSchema = z
   })
   .strict();
 
+export const entityDomainSchema = z.enum(['machine', 'cover', 'tool', 'item', 'block', 'recipe', 'tab', 'fluid']);
+
+export const entityRecordSchema = z
+  .object({
+    id: kebabSchema,
+    domain: entityDomainSchema,
+    keys: materialKeysSchema,
+    en: z.object(localizedEnShape).strict(),
+    zh: z.object(localizedZhShape).strict(),
+    notes: z.string().min(1).optional(),
+  })
+  .strict();
+
+export const eraProfileIdSchema = z.enum(['mc-1.7.10', 'mc-1.12.2', 'mc-1.20.1+']);
+
+export const mojangEraProfileMetaSchema = z
+  .object({
+    label: z.string().min(1),
+    description: z.string().min(1),
+  })
+  .strict();
+
+export const mojangEraRuleSchema = z
+  .object({
+    id: kebabSchema,
+    en: z.string().min(1),
+    canonical: z.string().min(1),
+    variants: z
+      .object({
+        'mc-1.7.10': z.string().min(1),
+        'mc-1.12.2': z.string().min(1),
+        'mc-1.20.1+': z.string().min(1),
+      })
+      .strict(),
+    excludeSubstrings: stringListSchema.optional(),
+    note: z.string().min(1).optional(),
+  })
+  .strict();
+
+export const mojangErasSchema = z
+  .object({
+    version: z.literal(1),
+    description: z.string().min(1).optional(),
+    canonicalEra: eraProfileIdSchema,
+    profiles: z
+      .object({
+        'mc-1.7.10': mojangEraProfileMetaSchema,
+        'mc-1.12.2': mojangEraProfileMetaSchema,
+        'mc-1.20.1+': mojangEraProfileMetaSchema,
+      })
+      .strict(),
+    rules: z.array(mojangEraRuleSchema).min(1),
+  })
+  .strict();
+
 /** 供调用方复用的枚举清单。 */
+export const ERA_PROFILE_IDS: readonly EraProfileId[] = eraProfileIdSchema.options;
+export const ENTITY_DOMAINS: readonly EntityDomain[] = entityDomainSchema.options;
 export const MATERIAL_ADMISSIONS: readonly MaterialAdmission[] = materialAdmissionSchema.options;
 export const MATERIAL_STATES: readonly MaterialState[] = materialStateSchema.options;
 export const MATERIAL_CATEGORIES: readonly MaterialCategory[] = materialCategorySchema.options;
@@ -360,3 +423,7 @@ assertSchemaMatchesType<z.infer<typeof glossaryDerivationsSchema>, GlossaryDeriv
 assertSchemaMatchesType<z.infer<typeof derivationFamilySchema>, DerivationFamily>(true);
 assertSchemaMatchesType<z.infer<typeof deferredModifierSchema>, DeferredModifier>(true);
 assertSchemaMatchesType<z.infer<typeof materialDerivationsSchema>, MaterialDerivationsConfig>(true);
+assertSchemaMatchesType<z.infer<typeof mojangEraProfileMetaSchema>, MojangEraProfileMeta>(true);
+assertSchemaMatchesType<z.infer<typeof mojangEraRuleSchema>, MojangEraRule>(true);
+assertSchemaMatchesType<z.infer<typeof mojangErasSchema>, MojangErasConfig>(true);
+assertSchemaMatchesType<z.infer<typeof entityRecordSchema>, EntityRecord>(true);

@@ -6,17 +6,21 @@
  */
 import type { ZodType } from 'zod';
 import {
+  entityRecordSchema,
   glossaryDerivationsSchema,
   glossaryRecordSchema,
   materialDerivationsSchema,
   materialRecordSchema,
+  mojangErasSchema,
 } from './schema.ts';
 import type {
+  EntityRecord,
   GlossaryDerivationsConfig,
   GlossaryRecord,
   KnowledgeBase,
   MaterialDerivationsConfig,
   MaterialRecord,
+  MojangErasConfig,
 } from './types.ts';
 
 /** 解析问题：行号从 1 开始，`source` 是文件名或标识。 */
@@ -88,8 +92,10 @@ export function parseJson<T>(text: string, schema: ZodType<T>, source: string): 
 export interface KnowledgeBaseFiles {
   materials: string;
   glossary?: string;
+  entities?: string;
   derivations: string;
   glossaryDerivations?: string;
+  mojangEras?: string;
 }
 
 export interface ParsedKnowledgeBase {
@@ -117,7 +123,22 @@ export function parseKnowledgeBase(files: KnowledgeBaseFiles): ParsedKnowledgeBa
           glossaryDerivationsSchema,
           'glossary-derivations.json',
         );
-  const issues = [...materials.issues, ...glossary.issues, ...derivations.issues, ...glossaryDerivations.issues];
+  const entities =
+    files.entities === undefined
+      ? { records: undefined as EntityRecord[] | undefined, issues: [] as LoadIssue[] }
+      : parseJsonl<EntityRecord>(files.entities, entityRecordSchema, 'entities.jsonl');
+  const mojangEras =
+    files.mojangEras === undefined
+      ? { value: undefined as MojangErasConfig | undefined, issues: [] as LoadIssue[] }
+      : parseJson<MojangErasConfig>(files.mojangEras, mojangErasSchema, 'mojang-eras.json');
+  const issues = [
+    ...materials.issues,
+    ...glossary.issues,
+    ...entities.issues,
+    ...derivations.issues,
+    ...glossaryDerivations.issues,
+    ...mojangEras.issues,
+  ];
   if (issues.length > 0 || derivations.value === undefined) {
     return { issues };
   }
@@ -126,8 +147,14 @@ export function parseKnowledgeBase(files: KnowledgeBaseFiles): ParsedKnowledgeBa
     glossary: glossary.records,
     derivations: derivations.value,
   };
+  if (entities.records !== undefined) {
+    knowledgeBase.entities = entities.records;
+  }
   if (glossaryDerivations.value !== undefined) {
     knowledgeBase.glossaryDerivations = glossaryDerivations.value;
+  }
+  if (mojangEras.value !== undefined) {
+    knowledgeBase.mojangEras = mojangEras.value;
   }
   return {
     knowledgeBase,

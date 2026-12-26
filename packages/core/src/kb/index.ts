@@ -5,6 +5,8 @@
  * `renderMaterialsMarkdown` 只负责按需导出阅读视图。
  * 本模块不依赖 `node:*`，可直接在浏览器与 worker 中使用。
  */
+export * from './era.ts';
+export * from './generateGt6.ts';
 export * from './loader.ts';
 export * from './query.ts';
 export * from './reconcile.ts';

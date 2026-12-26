@@ -275,12 +275,51 @@ export interface MaterialDerivationsConfig {
   deferredModifiers?: DeferredModifier[];
 }
 
-/** 知识库（材料表 + 规则术语表 + 派生与排除配置）。 */
+/** Mojang 官方简体中文译名时期档位标识（#52）。 */
+export type EraProfileId = 'mc-1.7.10' | 'mc-1.12.2' | 'mc-1.20.1+';
+
+export interface MojangEraProfileMeta {
+  label: string;
+  description: string;
+}
+
+export interface MojangEraRule {
+  id: string;
+  en: string;
+  canonical: string;
+  variants: Record<EraProfileId, string>;
+  excludeSubstrings?: string[];
+  note?: string;
+}
+
+export interface MojangErasConfig {
+  version: 1;
+  description?: string;
+  canonicalEra: EraProfileId;
+  profiles: Record<EraProfileId, MojangEraProfileMeta>;
+  rules: MojangEraRule[];
+}
+
+/** 轻量跨端实体词条域（机器/多方块、覆盖板、工具、独立物品、方块、配方类别、页签、流体）。 */
+export type EntityDomain = 'machine' | 'cover' | 'tool' | 'item' | 'block' | 'recipe' | 'tab' | 'fluid';
+
+export interface EntityRecord {
+  id: string;
+  domain: EntityDomain;
+  keys: MaterialKeys;
+  en: LocalizedEn;
+  zh: LocalizedZh;
+  notes?: string;
+}
+
+/** 知识库（材料表 + 规则术语表 + 可选轻量实体表 + 派生与排除配置 + 可选时期档位）。 */
 export interface KnowledgeBase {
   materials: MaterialRecord[];
   glossary: GlossaryRecord[];
+  entities?: EntityRecord[];
   derivations: MaterialDerivationsConfig;
   glossaryDerivations?: GlossaryDerivationsConfig;
+  mojangEras?: MojangErasConfig;
 }
 
 /** 将结构化组成格式化为单行文本（供 CLI 与 Markdown 导出使用）。 */
@@ -313,11 +352,13 @@ export interface ValidationIssue {
 export interface ValidationStats {
   materials: number;
   glossary: number;
+  entities?: number;
   families: number;
   internalPlaceholders: number;
   deferredModifiers: number;
   materialKeys: number;
   glossaryKeys: number;
+  entityKeys?: number;
   glossaryExcludedKeys: number;
   /** 证据等级分布，取代逐条 `origin.no-url` 警告。 */
   evidence: Record<EvidenceLevel, number>;
@@ -393,7 +434,7 @@ export interface GlossaryReconcileReport {
 
 /** 查询命中的条目。 */
 export interface QueryHit {
-  kind: 'material' | 'glossary';
+  kind: 'material' | 'glossary' | 'entity';
   id: string;
   en: string;
   zh: string;
@@ -401,11 +442,12 @@ export interface QueryHit {
   matchedOn: string;
   material?: MaterialRecord;
   glossary?: GlossaryRecord;
+  entity?: EntityRecord;
 }
 
 export interface QueryOptions {
-  /** 限定查询范围，默认同时查材料与可选术语。 */
-  domain?: 'material' | 'glossary' | 'all';
+  /** 限定查询范围，默认同时查材料、术语与实体。 */
+  domain?: 'material' | 'glossary' | 'entity' | 'all';
   /** 返回条数上限，默认 20。 */
   limit?: number;
 }

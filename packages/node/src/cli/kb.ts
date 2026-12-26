@@ -56,19 +56,25 @@ interface LoadedKnowledgeBase {
 async function loadKnowledgeBase(): Promise<LoadedKnowledgeBase> {
   const materialsPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'materials.jsonl'));
   const glossaryPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'glossary.jsonl'));
+  const entitiesPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'entities.jsonl'));
   const derivationsPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'material-derivations.json'));
   const glossaryDerivationsPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'glossary-derivations.json'));
-  const [hasGlossary, hasGlossaryDerivations] = await Promise.all([
+  const mojangErasPath = resolveInsideRepo(join(KNOWLEDGE_DIR, 'mojang-eras.json'));
+  const [hasGlossary, hasEntities, hasGlossaryDerivations, hasMojangEras] = await Promise.all([
     pathExists(glossaryPath),
+    pathExists(entitiesPath),
     pathExists(glossaryDerivationsPath),
+    pathExists(mojangErasPath),
   ]);
-  const [materials, glossary, derivations, glossaryDerivations] = await Promise.all([
+  const [materials, glossary, entities, derivations, glossaryDerivations, mojangEras] = await Promise.all([
     readFile(materialsPath, 'utf8'),
     hasGlossary ? readFile(glossaryPath, 'utf8') : Promise.resolve(undefined),
+    hasEntities ? readFile(entitiesPath, 'utf8') : Promise.resolve(undefined),
     readFile(derivationsPath, 'utf8'),
     hasGlossaryDerivations ? readFile(glossaryDerivationsPath, 'utf8') : Promise.resolve(undefined),
+    hasMojangEras ? readFile(mojangErasPath, 'utf8') : Promise.resolve(undefined),
   ]);
-  const parsed = parseKnowledgeBase({ materials, glossary, derivations, glossaryDerivations });
+  const parsed = parseKnowledgeBase({ materials, glossary, entities, derivations, glossaryDerivations, mojangEras });
   if (parsed.knowledgeBase === undefined) {
     for (const issue of parsed.issues) {
       console.error(`[kb] ${issue.source}:${issue.line} ${issue.message}`);
@@ -100,12 +106,13 @@ export function resolveValidateExitCode(
 function printReport(report: ValidationReport, strict: boolean): void {
   const { stats } = report;
   const glossarySegment = stats.glossary > 0 ? `、术语 ${stats.glossary} 条` : '';
+  const entitiesSegment = stats.entities && stats.entities > 0 ? `、实体 ${stats.entities} 条` : '';
   const glossaryExcludedSegment =
     stats.glossaryExcludedKeys > 0 ? `、术语排除/多参键 ${stats.glossaryExcludedKeys} 个` : '';
   console.log(
-    `[kb] 材料 ${stats.materials} 条${glossarySegment}、派生族 ${stats.families} 个、` +
+    `[kb] 材料 ${stats.materials} 条${glossarySegment}${entitiesSegment}、派生族 ${stats.families} 个、` +
       `冻结修饰词键 ${stats.deferredModifiers} 个、内部占位键 ${stats.internalPlaceholders} 个${glossaryExcludedSegment}；` +
-      `登记语言键 ${stats.materialKeys + stats.glossaryKeys} 个`,
+      `登记语言键 ${stats.materialKeys + stats.glossaryKeys + (stats.entityKeys ?? 0)} 个`,
   );
   console.log(
     `[kb] 证据：verified ${stats.evidence.verified}、inferred ${stats.evidence.inferred}、unknown ${stats.evidence.unknown}`,
@@ -131,6 +138,7 @@ async function runValidate(args: readonly string[]): Promise<number> {
     knowledgeBase.derivations,
     knowledgeBase.glossary,
     knowledgeBase.glossaryDerivations,
+    knowledgeBase.entities ?? [],
   );
   printReport(report, strict);
   return resolveValidateExitCode(report, args);
@@ -265,32 +273,28 @@ async function runReconcile(args: readonly string[]): Promise<number> {
 
 /** 将单条查询命中格式化为紧凑单行，便于快速核对规范译名、语言键与弃用旧译。 */
 export function formatCompactHit(hit: QueryHit): string {
-  const tag = hit.glossary !== undefined ? `glossary:${hit.glossary.domain}` : 'material';
+  const tag =
+    hit.glossary !== undefined
+      ? `glossary:${hit.glossary.domain}`
+      : hit.entity !== undefined
+        ? `entity:${hit.entity.domain}`
+        : 'material';
   const patternSuffix = hit.glossary?.pattern?.zh ? ` (${hit.glossary.pattern.zh})` : '';
   const parts = [`[${tag}] ${hit.id} | ${hit.en} => ${hit.zh}${patternSuffix}`];
 
-  const keys = [
-    ...new Set(
-      hit.material !== undefined
-        ? [...(hit.material.keys.gt6 ?? []), ...(hit.material.keys.gt6ce ?? []), ...(hit.material.keys.gt6w ?? [])]
-        : [
-            ...(hit.glossary?.keys?.gt6 ?? []),
-            ...(hit.glossary?.keys?.gt6ce ?? []),
-            ...(hit.glossary?.keys?.gt6w ?? []),
-          ],
-    ),
-  ];
+  const keySource = hit.material?.keys ?? hit.glossary?.keys ?? hit.entity?.keys;
+  const keys = [...new Set([...(keySource?.gt6 ?? []), ...(keySource?.gt6ce ?? []), ...(keySource?.gt6w ?? [])])];
   if (keys.length > 0) {
     parts.push(`keys: ${keys.join(', ')}`);
   }
 
-  const legacyEntries = hit.material?.zh.legacy ?? hit.glossary?.zh.legacy ?? [];
+  const legacyEntries = hit.material?.zh.legacy ?? hit.glossary?.zh.legacy ?? hit.entity?.zh.legacy ?? [];
   if (legacyEntries.length > 0) {
     const labels = legacyEntries.map((entry) => (entry.status === 'rejected' ? `${entry.text}[rejected]` : entry.text));
     parts.push(`legacy: ${[...new Set(labels)].join(', ')}`);
   }
 
-  const aliases = hit.material?.zh.aliases ?? hit.glossary?.zh.aliases ?? [];
+  const aliases = hit.material?.zh.aliases ?? hit.glossary?.zh.aliases ?? hit.entity?.zh.aliases ?? [];
   if (aliases.length > 0) {
     parts.push(`aliases: ${aliases.join(', ')}`);
   }
@@ -299,7 +303,7 @@ export function formatCompactHit(hit: QueryHit): string {
 }
 
 function describeHit(hit: QueryHit): string {
-  const kindLabel = hit.kind === 'material' ? '材料' : '术语';
+  const kindLabel = hit.kind === 'material' ? '材料' : hit.kind === 'glossary' ? '术语' : '实体';
   const lines = [`${kindLabel} ${hit.id}：${hit.en} / ${hit.zh}（命中 ${hit.matchedOn}）`];
   if (hit.material) {
     const record = hit.material;
@@ -335,6 +339,14 @@ function describeHit(hit: QueryHit): string {
     if (keys.length > 0) lines.push(`  键 ${keys.join(' ')}`);
     if (term.opRef) lines.push(`  源码 ${term.opRef}`);
     if (term.notes) lines.push(`  备注 ${term.notes}`);
+  }
+  if (hit.entity) {
+    const entity = hit.entity;
+    lines.push(`  域 ${entity.domain}`);
+    for (const entry of entity.zh.legacy ?? []) lines.push(`  ${entry.status} ${entry.text}（${entry.source}）`);
+    const keys = [...(entity.keys.gt6 ?? []), ...(entity.keys.gt6ce ?? []), ...(entity.keys.gt6w ?? [])];
+    if (keys.length > 0) lines.push(`  键 ${keys.join(' ')}`);
+    if (entity.notes) lines.push(`  备注 ${entity.notes}`);
   }
   return lines.join('\n');
 }
