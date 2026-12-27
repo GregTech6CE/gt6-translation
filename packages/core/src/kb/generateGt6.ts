@@ -486,6 +486,9 @@ function injectKbMaterialsIntoTemplateConfig(baseConfig: ProjectConfigV2, idx: K
   const cloned = structuredClone(baseConfig);
   const materialGroupNames = new Set([
     'material',
+    'materialPositive',
+    'materialPowder',
+    'entityMaterial',
     'gem',
     'metal',
     'wood',

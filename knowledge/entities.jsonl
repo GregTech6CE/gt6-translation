@@ -90,7 +90,7 @@
 {"id":"cover-blank-cover","domain":"cover","keys":{"gt6":["gt.multiitem.technological.1000"],"gt6ce":["item.gt6ce.blank_cover"]},"en":{"canonical":"Blank Cover"},"zh":{"canonical":"空白覆盖板"}}
 {"id":"cover-cover-controller","domain":"cover","keys":{"gt6":["gt.multiitem.technological.1025"],"gt6ce":["item.gt6ce.cover_controller"]},"en":{"canonical":"Cover Controller"},"zh":{"canonical":"控制器覆盖板"}}
 {"id":"cover-crafting-table-cover","domain":"cover","keys":{"gt6":["gt.multiitem.technological.1001"],"gt6ce":["item.gt6ce.crafting_table_cover"]},"en":{"canonical":"Crafting Table Cover"},"zh":{"canonical":"工作台覆盖板"}}
-{"id":"cover-energy-display-cover","domain":"cover","keys":{"gt6":["gt.multiitem.technological.1004"],"gt6ce":["item.gt6ce.energy_display_cover"]},"en":{"canonical":"Energy Display Cover"},"zh":{"canonical":"能量显示面板"}}
+{"id":"cover-energy-display-cover","domain":"cover","keys":{"gt6":["gt.multiitem.technological.1004"],"gt6ce":["item.gt6ce.energy_display_cover"]},"en":{"canonical":"Energy Display Cover"},"zh":{"canonical":"能量显示覆盖板"}}
 {"id":"cover-item-retriever-cover","domain":"cover","keys":{"gt6":["gt.multiitem.technological.1031"],"gt6ce":["item.gt6ce.item_retriever_cover"]},"en":{"canonical":"Item Retriever Cover"},"zh":{"canonical":"物品抽取覆盖板"}}
 {"id":"cover-machine-status-display-cover","domain":"cover","keys":{"gt6":["gt.multiitem.technological.1002"],"gt6ce":["item.gt6ce.machine_status_display_cover"]},"en":{"canonical":"Machine Status Display Cover"},"zh":{"canonical":"状态显示覆盖板"}}
 {"id":"cover-redstone-conductor-cover-accept","domain":"cover","keys":{"gt6":["gt.multiitem.technological.1029"],"gt6ce":["item.gt6ce.redstone_conductor_cover_accept"]},"en":{"canonical":"Redstone Conductor Cover (Accept)"},"zh":{"canonical":"红石传导覆盖板 (接收)"}}
@@ -199,7 +199,7 @@
 {"id":"fluid-ice-tea","domain":"fluid","keys":{"gt6":["fluid.icetea"]},"en":{"canonical":"Ice Tea"},"zh":{"canonical":"冰茶"}}
 {"id":"fluid-idun-s-apple-juice","domain":"fluid","keys":{"gt6":["fluid.potion.idunsapplejuice"],"gt6ce":["fluid.gt6ce.potion.idunsapplejuice","fluid_type.gt6ce.potion_idunsapplejuice"]},"en":{"canonical":"Idun's Apple Juice"},"zh":{"canonical":"伊顿苹果汁"}}
 {"id":"fluid-indigo-dye","domain":"fluid","keys":{"gt6":["fluid.indigo"]},"en":{"canonical":"Indigo Dye"},"zh":{"canonical":"靛蓝染料"}}
-{"id":"fluid-industrial-coolant","domain":"fluid","keys":{"gt6":["fluid.ic2coolant"],"gt6ce":["fluid.gt6ce.ic2coolant","fluid_type.gt6ce.ic2coolant"]},"en":{"canonical":"Industrial Coolant"},"zh":{"canonical":"冷却液"}}
+{"id":"fluid-industrial-coolant","domain":"fluid","keys":{"gt6":["fluid.ic2coolant"],"gt6ce":["fluid.gt6ce.ic2coolant","fluid_type.gt6ce.ic2coolant"]},"en":{"canonical":"Industrial Coolant"},"zh":{"canonical":"工业冷却液"}}
 {"id":"fluid-industrial-heatant","domain":"fluid","keys":{"gt6":["fluid.ic2hotcoolant"],"gt6ce":["fluid.gt6ce.ic2hotcoolant","fluid_type.gt6ce.ic2hotcoolant"]},"en":{"canonical":"Industrial Heatant"},"zh":{"canonical":"热冷却液"}}
 {"id":"fluid-invisible-brew","domain":"fluid","keys":{"gt6":["fluid.potion.invisibility"]},"en":{"canonical":"Invisible Brew"},"zh":{"canonical":"隐身药水"}}
 {"id":"fluid-juice","domain":"fluid","keys":{"gt6":["fluid.juice"]},"en":{"canonical":"Juice"},"zh":{"canonical":"果汁"}}
@@ -500,7 +500,7 @@
 {"id":"item-bun","domain":"item","keys":{"gt6":["gt.multiitem.food.5001"],"gt6ce":["item.gt6ce.bun"]},"en":{"canonical":"Bun"},"zh":{"canonical":"小面包"}}
 {"id":"item-buns","domain":"item","keys":{"gt6":["gt.multiitem.food.5003"],"gt6ce":["item.gt6ce.buns"]},"en":{"canonical":"Buns"},"zh":{"canonical":"切片小面包"}}
 {"id":"item-butter","domain":"item","keys":{"gt6":["gt.multiitem.food.32117"]},"en":{"canonical":"Butter"},"zh":{"canonical":"黄油"}}
-{"id":"item-button-panel-selector","domain":"item","keys":{"gt6":["gt.multiitem.technological.1027"],"gt6ce":["item.gt6ce.button_panel_selector"]},"en":{"canonical":"Button Panel Selector"},"zh":{"canonical":"按钮覆盖板选择器"}}
+{"id":"item-button-panel-selector","domain":"item","keys":{"gt6":["gt.multiitem.technological.1027"],"gt6ce":["item.gt6ce.button_panel_selector"]},"en":{"canonical":"Button Panel Selector"},"zh":{"canonical":"按钮选择覆盖板"}}
 {"id":"item-c-foam-removal-spray","domain":"item","keys":{"gt6":["gt.multiitem.randomtools.1196","gt.multiitem.randomtools.1197"],"gt6ce":["item.gt6ce.c_foam_removal_spray","item.gt6ce.c_foam_removal_spray_2"]},"en":{"canonical":"C-Foam Removal Spray"},"zh":{"canonical":"建筑泡沫移除喷罐"}}
 {"id":"item-cactus-water","domain":"item","keys":{"gt6":["gt.multiitem.bottles.3400"],"gt6ce":["item.gt6ce.cactus_water"]},"en":{"canonical":"Cactus Water"},"zh":{"canonical":"仙人掌汁","legacy":[{"text":"仙人掌","source":"gt6-lang","status":"legacy"}]}}
 {"id":"item-cake-bottom","domain":"item","keys":{"gt6":["gt.multiitem.food.3001"],"gt6ce":["item.gt6ce.cake_bottom"]},"en":{"canonical":"Cake Bottom"},"zh":{"canonical":"烘焙蛋糕底座"}}
@@ -714,7 +714,7 @@
 {"id":"item-flat-dough-with-ketchup","domain":"item","keys":{"gt6":["gt.multiitem.food.4002"],"gt6ce":["item.gt6ce.flat_dough_with_ketchup"]},"en":{"canonical":"Flat Dough with Ketchup"},"zh":{"canonical":"撒着番茄酱的面饼"}}
 {"id":"item-flattened-dough","domain":"item","keys":{"gt6":["gt.multiitem.food.4000"],"gt6ce":["item.gt6ce.flattened_dough"]},"en":{"canonical":"Flattened Dough"},"zh":{"canonical":"摊平的面饼"}}
 {"id":"item-flattened-egg-dough","domain":"item","keys":{"gt6":["gt.multiitem.food.11000"],"gt6ce":["item.gt6ce.flattened_egg_dough"]},"en":{"canonical":"Flattened Egg Dough"},"zh":{"canonical":"摊平的鸡蛋面团"}}
-{"id":"item-fluid-filter","domain":"item","keys":{"gt6":["gt.multiitem.technological.1024"],"gt6ce":["item.gt6ce.fluid_filter"]},"en":{"canonical":"Fluid Filter"},"zh":{"canonical":"液体过滤器"}}
+{"id":"item-fluid-filter","domain":"item","keys":{"gt6":["gt.multiitem.technological.1024"],"gt6ce":["item.gt6ce.fluid_filter"]},"en":{"canonical":"Fluid Filter"},"zh":{"canonical":"流体过滤覆盖板"}}
 {"id":"item-food-grade-mold-baguette","domain":"item","keys":{"gt6":["gt.multiitem.technological.10803"],"gt6ce":["item.gt6ce.foodmold_shape_baguette"]},"en":{"canonical":"Food Grade Mold (Baguette)"},"zh":{"canonical":"食物模具 (法式长棍)"}}
 {"id":"item-food-grade-mold-bread","domain":"item","keys":{"gt6":["gt.multiitem.technological.10802"],"gt6ce":["item.gt6ce.foodmold_shape_bread"]},"en":{"canonical":"Food Grade Mold (Bread)"},"zh":{"canonical":"食物模具 (面包)"}}
 {"id":"item-food-grade-mold-bun","domain":"item","keys":{"gt6":["gt.multiitem.technological.10801"],"gt6ce":["item.gt6ce.foodmold_shape_bun"]},"en":{"canonical":"Food Grade Mold (Bun)"},"zh":{"canonical":"食物模具 (小面包)"}}
@@ -795,7 +795,7 @@
 {"id":"item-idun-s-apple-juice","domain":"item","keys":{"gt6":["gt.multiitem.bottles.1500"],"gt6ce":["item.gt6ce.iduns_apple_juice"]},"en":{"canonical":"Idun's Apple Juice"},"zh":{"canonical":"伊顿苹果汁"}}
 {"id":"item-ink-bottle","domain":"item","keys":{"gt6":["gt.multiitem.bottles.32000"],"gt6ce":["item.gt6ce.ink_bottle"]},"en":{"canonical":"Ink Bottle"},"zh":{"canonical":"墨水瓶"}}
 {"id":"item-iron-key","domain":"item","keys":{"gt6":["gt.multiitem.randomtools.30000"],"gt6ce":["item.gt6ce.iron_key"]},"en":{"canonical":"Iron Key"},"zh":{"canonical":"铁钥匙"}}
-{"id":"item-item-filter","domain":"item","keys":{"gt6":["gt.multiitem.technological.1023"],"gt6ce":["item.gt6ce.item_filter"]},"en":{"canonical":"Item Filter"},"zh":{"canonical":"物品过滤器"}}
+{"id":"item-item-filter","domain":"item","keys":{"gt6":["gt.multiitem.technological.1023"],"gt6ce":["item.gt6ce.item_filter"]},"en":{"canonical":"Item Filter"},"zh":{"canonical":"物品过滤覆盖板"}}
 {"id":"item-juice","domain":"item","keys":{"gt6":["gt.multiitem.bottles.2400"],"gt6ce":["item.gt6ce.juice"]},"en":{"canonical":"Juice"},"zh":{"canonical":"果汁"}}
 {"id":"item-jungle-comb","domain":"item","keys":{"gt6":["gt.multiitem.food.30006"],"gt6ce":["item.gt6ce.jungle_comb"]},"en":{"canonical":"Jungle Comb"},"zh":{"canonical":"丛林蜂巢"}}
 {"id":"item-kiwi-ice-cream","domain":"item","keys":{"gt6":["gt.multiitem.food.13022"],"gt6ce":["item.gt6ce.kiwi_ice_cream"]},"en":{"canonical":"Kiwi Ice Cream"},"zh":{"canonical":"猕猴桃冰淇淋"}}
@@ -848,7 +848,7 @@
 {"id":"item-magic-research-paper-page-8-8","domain":"item","keys":{"gt6":["gt.multiitem.randomtools.7998"],"gt6ce":["item.gt6ce.magic_research_paper_page_8_8"]},"en":{"canonical":"Magic Research Paper (Page 8 / 8)"},"zh":{"canonical":"魔法研究论文 (第8/8页)"}}
 {"id":"item-mango-juice","domain":"item","keys":{"gt6":["gt.multiitem.bottles.5400"],"gt6ce":["item.gt6ce.mango_juice"]},"en":{"canonical":"Mango Juice"},"zh":{"canonical":"芒果汁"}}
 {"id":"item-mango-smoothie","domain":"item","keys":{"gt6":["gt.multiitem.bottles.5405"],"gt6ce":["item.gt6ce.mango_smoothie"]},"en":{"canonical":"Mango Smoothie"},"zh":{"canonical":"芒果冰沙"}}
-{"id":"item-manual-selector","domain":"item","keys":{"gt6":["gt.multiitem.technological.1008"],"gt6ce":["item.gt6ce.manual_selector"]},"en":{"canonical":"Manual Selector"},"zh":{"canonical":"手动选择面板"}}
+{"id":"item-manual-selector","domain":"item","keys":{"gt6":["gt.multiitem.technological.1008"],"gt6ce":["item.gt6ce.manual_selector"]},"en":{"canonical":"Manual Selector"},"zh":{"canonical":"手动选择覆盖板"}}
 {"id":"item-many-printed-pages","domain":"item","keys":{"gt6":["gt.multiitem.randomtools.7003"]},"en":{"canonical":"Many Printed Pages"},"zh":{"canonical":"打印纸叠"}}
 {"id":"item-maple-ice-cream","domain":"item","keys":{"gt6":["gt.multiitem.food.13019"],"gt6ce":["item.gt6ce.maple_ice_cream"]},"en":{"canonical":"Maple Ice Cream"},"zh":{"canonical":"枫树糖浆冰淇淋"}}
 {"id":"item-maple-sap","domain":"item","keys":{"gt6":["gt.multiitem.bottles.3500"],"gt6ce":["item.gt6ce.maple_sap","item.gt6ce.wooden_bucket_bismuth_bronze_maple_sap.tooltip","item.gt6ce.wooden_bucket_bismuth_maple_sap.tooltip","item.gt6ce.wooden_bucket_brass_maple_sap.tooltip","item.gt6ce.wooden_bucket_bronze_maple_sap.tooltip","item.gt6ce.wooden_bucket_copper_maple_sap.tooltip","item.gt6ce.wooden_bucket_gold_maple_sap.tooltip","item.gt6ce.wooden_bucket_lead_maple_sap.tooltip","item.gt6ce.wooden_bucket_tin_maple_sap.tooltip","item.gt6ce.wooden_bucket_zinc_maple_sap.tooltip"]},"en":{"canonical":"Maple Sap"},"zh":{"canonical":"枫树液"}}
@@ -937,7 +937,7 @@
 {"id":"item-potato-strips","domain":"item","keys":{"gt6":["gt.multiitem.food.8000"],"gt6ce":["item.gt6ce.potato_strips"]},"en":{"canonical":"Potato Strips"},"zh":{"canonical":"土豆条"}}
 {"id":"item-pressure-valve","domain":"item","keys":{"gt6":["gt.multiitem.technological.2000"],"gt6ce":["item.gt6ce.pressure_value"]},"en":{"canonical":"Pressure Valve"},"zh":{"canonical":"释压安全阀"}}
 {"id":"item-printed-pages","domain":"item","keys":{"gt6":["gt.multiitem.randomtools.7002"]},"en":{"canonical":"Printed Pages"},"zh":{"canonical":"打印纸"}}
-{"id":"item-progress-sensor","domain":"item","keys":{"gt6":["gt.multiitem.technological.1018"],"gt6ce":["item.gt6ce.progress_sensor"]},"en":{"canonical":"Progress Sensor"},"zh":{"canonical":"进度传感器"}}
+{"id":"item-progress-sensor","domain":"item","keys":{"gt6":["gt.multiitem.technological.1018"],"gt6ce":["item.gt6ce.progress_sensor"]},"en":{"canonical":"Progress Sensor"},"zh":{"canonical":"进度传感器覆盖板"}}
 {"id":"item-pumpkin-juice","domain":"item","keys":{"gt6":["gt.multiitem.bottles.4900"],"gt6ce":["item.gt6ce.pumpkin_juice"]},"en":{"canonical":"Pumpkin Juice"},"zh":{"canonical":"南瓜汁"}}
 {"id":"item-purple-drink","domain":"item","keys":{"gt6":["gt.multiitem.bottles.1600"],"gt6ce":["item.gt6ce.purple_drink"]},"en":{"canonical":"Purple Drink"},"zh":{"canonical":"紫色饮料"}}
 {"id":"item-purple-grapes","domain":"item","keys":{"gt6":["gt.multiitem.food.70"],"gt6ce":["item.gt6ce.purple_grapes"]},"en":{"canonical":"Purple Grapes"},"zh":{"canonical":"紫葡萄"}}
@@ -976,7 +976,7 @@
 {"id":"item-red-wine","domain":"item","keys":{"gt6":["gt.multiitem.bottles.104"]},"en":{"canonical":"Red Wine"},"zh":{"canonical":"红葡萄酒"}}
 {"id":"item-redstone-emitter","domain":"item","keys":{"gt6":["gt.multiitem.technological.1021"],"gt6ce":["item.gt6ce.redstone_emitter"]},"en":{"canonical":"Redstone Emitter"},"zh":{"canonical":"红石信号发射器"}}
 {"id":"item-redstone-machine-switch","domain":"item","keys":{"gt6":["gt.multiitem.technological.1005"],"gt6ce":["item.gt6ce.redstone_machine_switch"]},"en":{"canonical":"Redstone Machine Switch"},"zh":{"canonical":"红石机器开关"}}
-{"id":"item-redstone-selector","domain":"item","keys":{"gt6":["gt.multiitem.technological.1007"],"gt6ce":["item.gt6ce.redstone_selector"]},"en":{"canonical":"Redstone Selector"},"zh":{"canonical":"红石选择面板"}}
+{"id":"item-redstone-selector","domain":"item","keys":{"gt6":["gt.multiitem.technological.1007"],"gt6ce":["item.gt6ce.redstone_selector"]},"en":{"canonical":"Redstone Selector"},"zh":{"canonical":"红石选择覆盖板"}}
 {"id":"item-reedwater","domain":"item","keys":{"gt6":["gt.multiitem.bottles.400"],"gt6ce":["item.gt6ce.reedwater"]},"en":{"canonical":"Reedwater"},"zh":{"canonical":"甘蔗汁"}}
 {"id":"item-remote-activator","domain":"item","keys":{"gt6":["gt.multiitem.randomtools.9000"],"gt6ce":["item.gt6ce.remote_activator"]},"en":{"canonical":"Remote Activator"},"zh":{"canonical":"远程激活器"}}
 {"id":"item-ricardo-sanchez","domain":"item","keys":{"gt6":["gt.multiitem.bottles.112"],"gt6ce":["item.gt6ce.ricardo_sanchez"]},"en":{"canonical":"Ricardo Sanchez"},"zh":{"canonical":"里卡多·桑切斯"}}
@@ -1157,9 +1157,9 @@
 {"id":"machine-ender-garbage-bin","domain":"machine","keys":{"gt6":["gt.multitileentity.32709"],"gt6ce":["block.gt6ce.ender_garbage_bin"]},"en":{"canonical":"Ender Garbage Bin"},"zh":{"canonical":"末影垃圾桶"}}
 {"id":"machine-ender-garbage-dump","domain":"machine","keys":{"gt6":["gt.multitileentity.32710"],"gt6ce":["block.gt6ce.ender_garbage_dump"]},"en":{"canonical":"Ender Garbage Dump"},"zh":{"canonical":"末影垃圾堆"}}
 {"id":"machine-fermenter","domain":"machine","keys":{"gt6":["gt.multitileentity.22003"],"gt6ce":["block.gt6ce.fermenter_stainless_steel"]},"en":{"canonical":"Fermenter"},"zh":{"canonical":"发酵器"}}
-{"id":"machine-filter-fluids","domain":"machine","keys":{"gt6":["gt.multitileentity.30257"],"gt6ce":["block.gt6ce.filter_fluids"]},"en":{"canonical":"Filter (Fluids)"},"zh":{"canonical":"液体过滤器"}}
+{"id":"machine-filter-fluids","domain":"machine","keys":{"gt6":["gt.multitileentity.30257"],"gt6ce":["block.gt6ce.filter_fluids"]},"en":{"canonical":"Filter (Fluids)"},"zh":{"canonical":"流体过滤器"}}
 {"id":"machine-filter-items","domain":"machine","keys":{"gt6":["gt.multitileentity.30256"],"gt6ce":["block.gt6ce.filter_items"]},"en":{"canonical":"Filter (Items)"},"zh":{"canonical":"物品过滤器"}}
-{"id":"machine-filter-items-fluids","domain":"machine","keys":{"gt6":["gt.multitileentity.30258"],"gt6ce":["block.gt6ce.filter_items_fluids"]},"en":{"canonical":"Filter (Items & Fluids)"},"zh":{"canonical":"固/液过滤器"}}
+{"id":"machine-filter-items-fluids","domain":"machine","keys":{"gt6":["gt.multitileentity.30258"],"gt6ce":["block.gt6ce.filter_items_fluids"]},"en":{"canonical":"Filter (Items & Fluids)"},"zh":{"canonical":"物品与流体过滤器"}}
 {"id":"machine-filter-ore-dictionary-prefixes","domain":"machine","keys":{"gt6":["gt.multitileentity.30259"],"gt6ce":["block.gt6ce.filter_oredict"]},"en":{"canonical":"Filter (Ore-Dictionary Prefixes)"},"zh":{"canonical":"矿物词典过滤器"}}
 {"id":"machine-fire-bricks","domain":"machine","keys":{"gt6":["gt.multitileentity.18000"],"gt6ce":["block.gt6ce.fire_bricks"]},"en":{"canonical":"Fire Bricks"},"zh":{"canonical":"耐火砖"}}
 {"id":"machine-fluid-o-meter-sensor","domain":"machine","keys":{"gt6":["gt.multitileentity.31006"],"gt6ce":["block.gt6ce.sensor_fluidometer"]},"en":{"canonical":"Fluid-O-Meter Sensor"},"zh":{"canonical":"流体体积传感器(单位: 升)"}}
