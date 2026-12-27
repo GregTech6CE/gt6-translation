@@ -89,4 +89,46 @@ describe('知识库驱动 GT6 1.7.10 生成器 (#53)', () => {
     expect(res.stats.overlayMatched).toBe(1);
     expect(res.stats.addonAppended).toBe(1);
   });
+
+  it('输出与 unknown 均严格按 Forge 属性名 ASCII 字典序排列（含带引号键与跨层合并）', () => {
+    const entries: LangEntry[] = [
+      { key: 'S:oredict.ingotIron', value: 'Iron Ingot', line: 1 },
+      { key: 'S:enchantment.damage.endermen', value: 'Disjunction', line: 2 },
+      { key: 'S:"fluid.molten hsla"', value: 'Molten HSLA', line: 3 },
+      { key: 'S:fluid.mineralsoda', value: 'Mineral Soda', line: 4 },
+      { key: 'S:gt.material.Clay', value: 'Clay', line: 5 },
+      { key: 'S:zzz.unknown.key', value: 'Unknown Z', line: 6 },
+      { key: 'S:aaa.unknown.key', value: 'Unknown A', line: 7 },
+    ];
+    const overlay = new Map<string, string>([
+      ['S:enchantment.damage.endermen', '末影克星'],
+      ['S:"fluid.molten hsla"', '熔融HSLA钢'],
+      ['S:fluid.mineralsoda', '苏打水'],
+      ['S:bc.trigger.gregapi.energy.air.capacity.empty', '空的 (ENERGY.AIR)'],
+    ]);
+    const addon = new Map<string, string>([
+      ['S:fluid.apple', '苹果汁'],
+      ['S:qwertech.test', 'QwerTech 测试'],
+    ]);
+
+    const res = generateGt6Lang(kb, entries, {
+      era: 'mc-1.7.10',
+      overlayMap: overlay,
+      addonMaps: [{ name: 'qwertech', entries: addon }],
+    });
+
+    expect([...res.output.keys()]).toEqual([
+      'S:aaa.unknown.key',
+      'S:bc.trigger.gregapi.energy.air.capacity.empty',
+      'S:enchantment.damage.endermen',
+      'S:fluid.apple',
+      'S:fluid.mineralsoda',
+      'S:"fluid.molten hsla"',
+      'S:gt.material.Clay',
+      'S:oredict.ingotIron',
+      'S:qwertech.test',
+      'S:zzz.unknown.key',
+    ]);
+    expect([...res.unknown]).toEqual(['S:aaa.unknown.key', 'S:zzz.unknown.key']);
+  });
 });

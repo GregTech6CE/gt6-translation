@@ -154,6 +154,23 @@ function stripS(key: string): string {
   return key.startsWith('S:') ? key.slice(2) : key;
 }
 
+function unwrapForgePropertyName(key: string): string {
+  const raw = stripS(key);
+  return raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1) : raw;
+}
+
+/**
+ * 对齐 Forge `Configuration`（Java `TreeMap<String, Property>` / `String.compareTo`）的字典序：
+ * 按剥离 `S:` 与外层引号 `"` 后的属性名 UTF-16 码点顺序排序。
+ */
+export function compareGt6LangKeys(a: string, b: string): number {
+  const propA = unwrapForgePropertyName(a);
+  const propB = unwrapForgePropertyName(b);
+  if (propA < propB) return -1;
+  if (propA > propB) return 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function applyEra(text: string, era: EraProfileId, eras?: MojangErasConfig): string {
   return eras === undefined ? text : applyEraProfile(text, era, eras);
 }
@@ -660,18 +677,23 @@ export function generateGt6Lang(
     eraAuditHits = auditEraConsistency(auditTarget, era, eras);
   }
 
+  const sortedOutput = new Map<string, string>(
+    [...output.entries()].sort(([keyA], [keyB]) => compareGt6LangKeys(keyA, keyB)),
+  );
+  const sortedUnknown = new Set<string>([...unknown].sort(compareGt6LangKeys));
+
   return {
-    output,
-    unknown,
+    output: sortedOutput,
+    unknown: sortedUnknown,
     stats: {
       sourceKeys: sourceEntries.length,
-      outputKeys: output.size,
+      outputKeys: sortedOutput.size,
       directKb,
       oredictSynthesized,
       templateMatched,
       overlayMatched,
       addonAppended,
-      unknownKeys: unknown.size,
+      unknownKeys: sortedUnknown.size,
       eraAuditViolations: eraAuditHits.length,
     },
     eraAuditHits,

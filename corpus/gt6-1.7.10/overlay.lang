@@ -1,28 +1,5 @@
 # GT6 1.7.10 专属静态覆盖层（tooltip / drink / lang / written.book 及 GT6 本体条件兼容键）
 languagefile {
-    S:"fluid.molten hsla"=熔融HSLA钢
-    S:"loot.twilightforest:aurora_boss"=*极光宫殿*
-    S:"loot.twilightforest:aurora_cache"=-极光宫殿-
-    S:"loot.twilightforest:aurora_room"=+极光宫殿+
-    S:"loot.twilightforest:basement"=-地下缓存-
-    S:"loot.twilightforest:darktower_boss"=*黑暗高塔*
-    S:"loot.twilightforest:darktower_cache"=-黑暗高塔-
-    S:"loot.twilightforest:darktower_key"=+黑暗高塔+
-    S:"loot.twilightforest:hedgemaze"=-树篱迷宫-
-    S:"loot.twilightforest:hill1"=-空心矿山-
-    S:"loot.twilightforest:hill2"=+空心矿山+
-    S:"loot.twilightforest:hill3"=*空心矿山*
-    S:"loot.twilightforest:labyrinth_deadend"=+牛头人迷宫+
-    S:"loot.twilightforest:labyrinth_room"=-牛头人迷宫-
-    S:"loot.twilightforest:labyrinth_vault"=*牛头人迷宫*
-    S:"loot.twilightforest:stronghold_boss"=*地精骑士要塞*
-    S:"loot.twilightforest:stronghold_cache"=-地精骑士要塞-
-    S:"loot.twilightforest:stronghold_room"=+地精骑士要塞+
-    S:"loot.twilightforest:tower_library"=+巫妖塔+
-    S:"loot.twilightforest:tower_room"=-巫妖塔-
-    S:"loot.twilightforest:tree_cache"=-树木缓存-
-    S:"loot.twilightforest:troll_garden"=-巨魔洞窟-
-    S:"loot.twilightforest:troll_vault"=+巨魔洞窟+
     S:bc.trigger.gregapi.energy.air.capacity.empty=空的 (ENERGY.AIR)
     S:bc.trigger.gregapi.energy.air.capacity.full=满的 (ENERGY.AIR)
     S:bc.trigger.gregapi.energy.air.capacity.notfull=不满的 (ENERGY.AIR)
@@ -107,6 +84,7 @@ languagefile {
     S:enchantment.damage.radioactivity=辐射
     S:enchantment.damage.slime=溶解
     S:enchantment.damage.werewolf=狼人侵蚀
+    S:"fluid.molten hsla"=熔融HSLA钢
     S:gt.advcrafting.automation.access=允许自动填充合成表
     S:gt.advcrafting.drop.slot=自动提取你放在这个槽里的物品
     S:gt.advcrafting.insert.blueprint=把蓝图放在这里
@@ -2710,6 +2688,28 @@ languagefile {
     S:loot.strongholdCorridor=走廊
     S:loot.strongholdCrossing=仓库
     S:loot.strongholdLibrary=图书馆
+    S:"loot.twilightforest:aurora_boss"=*极光宫殿*
+    S:"loot.twilightforest:aurora_cache"=-极光宫殿-
+    S:"loot.twilightforest:aurora_room"=+极光宫殿+
+    S:"loot.twilightforest:basement"=-地下缓存-
+    S:"loot.twilightforest:darktower_boss"=*黑暗高塔*
+    S:"loot.twilightforest:darktower_cache"=-黑暗高塔-
+    S:"loot.twilightforest:darktower_key"=+黑暗高塔+
+    S:"loot.twilightforest:hedgemaze"=-树篱迷宫-
+    S:"loot.twilightforest:hill1"=-空心矿山-
+    S:"loot.twilightforest:hill2"=+空心矿山+
+    S:"loot.twilightforest:hill3"=*空心矿山*
+    S:"loot.twilightforest:labyrinth_deadend"=+牛头人迷宫+
+    S:"loot.twilightforest:labyrinth_room"=-牛头人迷宫-
+    S:"loot.twilightforest:labyrinth_vault"=*牛头人迷宫*
+    S:"loot.twilightforest:stronghold_boss"=*地精骑士要塞*
+    S:"loot.twilightforest:stronghold_cache"=-地精骑士要塞-
+    S:"loot.twilightforest:stronghold_room"=+地精骑士要塞+
+    S:"loot.twilightforest:tower_library"=+巫妖塔+
+    S:"loot.twilightforest:tower_room"=-巫妖塔-
+    S:"loot.twilightforest:tree_cache"=-树木缓存-
+    S:"loot.twilightforest:troll_garden"=-巨魔洞窟-
+    S:"loot.twilightforest:troll_vault"=+巨魔洞窟+
     S:loot.villageBlacksmith=铁匠铺
     S:mc.recipe.furnace=熔炉
     S:mc.recipe.furnacefuel=熔炉燃料 (燃烧时间(Tick):总HU=1:25)
