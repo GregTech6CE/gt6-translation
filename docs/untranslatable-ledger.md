@@ -1,6 +1,6 @@
 # GT6 不可译文本分层台账（1.7.10 原版限制 & GT6CE 治理状态）
 
-> 关联议题：[#55](https://github.com/GregTech6CE/gt6-translation/issues/55)（总纲 [#49](https://github.com/GregTech6CE/gt6-translation/issues/49)）｜GT6CE 联动排期：[GregTech6CE/GregTech6#678](https://github.com/GregTech6CE/GregTech6/issues/678)
+> 关联议题：[#55](https://github.com/GregTech6CE/gt6-translation/issues/55)（总纲 [#49](https://github.com/GregTech6CE/gt6-translation/issues/49)）｜GT6CE 联动排期：[GregTech6CE/GregTech6#678](https://github.com/GregTech6CE/GregTech6/issues/678)（硬编码清零与手册）、[GregTech6CE/GregTech6#680](https://github.com/GregTech6CE/GregTech6/issues/680)（材料图鉴附魔与弹药伤害补齐）
 >
 > **核对基线**
 > - **GT6 1.7.10 上游**：`6.17.07`（commit `7ecc3e396`）
@@ -71,15 +71,15 @@
 
 ---
 
-### 2.3 GT6CE 当前未实现对应功能或提示行（3 条待确认 Issue + `U-11 / U-15 / U-16`）
+### 2.3 GT6CE 当前未实现对应功能或提示行（1 条已确认不补回 + 2 条挂靠 `#680` + `U-11 / U-15 / U-16`）
 
-> 说明：以下条目在 GT6CE 中**不会泄露英文硬编码**，但原因是 GT6CE 当前未移植对应功能或未渲染对应提示行，并非“已翻译为中文”。其中 `#23 / #41 / #42` 保持开启待逐一确认处置方式。
+> 说明：以下条目在 GT6CE 中**不会泄露英文硬编码**，原因是 GT6CE 当前未移植对应功能，或明确不再于物品 tooltip 渲染对应提示行。其中 `#23` 已确认不补回并按 `not planned` 关闭；`#41` 与 `#42` 已确认统一迁入材料图鉴（`AtlasPanel`）并挂靠 [GregTech6CE/GregTech6#680](https://github.com/GregTech6CE/GregTech6/issues/680)。
 
 | 编号 | 涉及文本 | 1.7.10 根因 | 1.7.10 上游语义锚点 | GT6CE 当前现状 |
 |---|---|---|---|---|
-| [#23](https://github.com/GregTech6CE/gt6-translation/issues/23) | 矿物 `Source of: ` | `R1` | `gregapi/GT_API_Proxy_Client#onItemToolTip`（`mSourceOf` 列表 `"Source of: "`） | **未实现该行（待确认）**：矿石 tooltip 显示化学式、F3+H 成分、来源模组、爆炸抗性与采集工具，未渲染 `Source of:` 行 |
-| [#41](https://github.com/GregTech6CE/gt6-translation/issues/41) | 火焰附加 ≥3 `(Autosmelt)` | `R1` | `gregapi/GT_API_Proxy_Client#onItemToolTip`（`TOOLTIP_ENCHANTS` 材料自带附魔行追加 `"(Autosmelt)"`） | **未实现该行（待确认）**：已实现 Fire Aspect III 自动烧炼掉落，但 `MaterialTooltips` 未渲染材料自带工具附魔行，也未追加 `(Autosmelt)` |
-| [#42](https://github.com/GregTech6CE/gt6-translation/issues/42) | 子弹 `Bullet Damage: ... Hearts` | `R1` | `gregapi/item/prefixitem/PrefixItemProjectile#addInformation`（`"Bullet Damage: "`） | **未实现该行（待确认）**：枪械本体已本地化（`tooltip.gt6ce.gun.*`），子弹物品无 `Bullet Damage` 行（另见 GT6CE [#580](https://github.com/GregTech6CE/GregTech6/issues/580) 讨论枪械去留） |
+| [#23](https://github.com/GregTech6CE/gt6-translation/issues/23) | 矿物 `Source of: ` | `R1` | `gregapi/GT_API_Proxy_Client#onItemToolTip`（`mSourceOf` 列表 `"Source of: "`） | **已确认不补回（已关闭 `not planned`）**：矿石 tooltip 已显示化学式、F3+H 成分与粉碎/磨粉目标（`crushing_result` / `pulver_result`），并在材料图鉴展示副产物与产线，不补回 `Source of:` 行 |
+| [#41](https://github.com/GregTech6CE/gt6-translation/issues/41) | 火焰附加 ≥3 `(Autosmelt)`（及材料附魔提示） | `R1` | `gregapi/GT_API_Proxy_Client#onItemToolTip`（`TOOLTIP_ENCHANTS` 6 类附魔行及 `fireAspect >= 3` 追加 `"(Autosmelt)"`） | **迁入材料图鉴（开启，挂靠 `#680`）**：底层 `GTEnchantmentTable` 保留全部 6 类数据且 Fire Aspect III 自动烧炼已实现；`AtlasPanel` 目前仅展示工具/武器 2 类且无自动烧炼标注，待 `#680` 在图鉴补齐剩余生效附魔类别与自动烧炼说明（全走翻译键） |
+| [#42](https://github.com/GregTech6CE/gt6-translation/issues/42) | 子弹 `Bullet Damage: ... Hearts` | `R1` | `gregapi/item/prefixitem/PrefixItemProjectile#addInformation`（`"Bullet Damage: "`） | **取消物品 tooltip，迁入材料图鉴（开启，挂靠 `#680`）**：枪械本体已本地化（`tooltip.gt6ce.gun.*`），确认**不在子弹物品 tooltip 显示伤害**，统一声明迁入材料图鉴并走翻译键（依赖 GT6CE [#580](https://github.com/GregTech6CE/GregTech6/issues/580) 枪械/弹药去留结论） |
 | **U-11** *(原 K)* | 蜜蜂遗传学属性提示（基因/温湿度/寿命/效率/作息/天气等） | `R1` | `gregtech/items/MultiItemBumbles#{addAdditionalToolTips,getFlowerTooltip}` | **未实现该提示行**：物种名、风味描述与蜂箱气候读数（`message.gt6ce.bumbliary.climate`）已本地化，但大黄蜂物品未渲染遗传学属性 tooltip（另见 GT6CE [#581](https://github.com/GregTech6CE/GregTech6/issues/581)） |
 | **U-15** *(原 O)* | 旧版能量装甲模块提示（`Tier:` / `Rebreather` / `Solarpanel` 等） | `R1` | `gregapi/old/GT_EnergyArmor_Item#addInformation` | **未实现**：GT6CE 从未移植该 GT4/GT5 遗留旧类（现有防辐射服已本地化为 `gt.tooltip.radiation_suit`） |
 | **U-16** *(原 P)* | 尖刺方块功能与伤害说明提示 | `R1` | `gregtech/blocks/tool/BlockSpike{Fancy,Metal,Sharp,Steel,Super}#addInformation` | **未实现该提示行**：方块名与死亡消息（`death.attack.gt6ce.spike*`）已本地化，但尖刺方块物品未渲染功能说明 tooltip |
@@ -124,3 +124,6 @@
    - **Batch 2（静态手册正文补齐，根因 `R4`）**：
      - **`B2-1`**：补齐 GuideME `_zh_cn/manuals/` 缺失的 15 本静态手册中文 Markdown（完成后可收口 `#40`）。
    - **`P3`（边缘项，`R5` / 样式，不阻塞主线）**：内置资源包/数据包名、物品 tooltip 7 处半角 `": "` 拼接、不可达 `"Unknown"` 兜底、`gt.behaviour.worldgendebug` 旧译文偏差。
+4. **材料图鉴 parity 补齐（统一追踪于 [GregTech6CE/GregTech6#680](https://github.com/GregTech6CE/GregTech6/issues/680)）**：
+   - 在 `AtlasPanel` 补齐剩余生效附魔类别（`Ranged`、`Ammo`）与工具附魔 `fire_aspect >= 3` 自动烧炼标注（`#41`）；
+   - 明确不在子弹物品 tooltip 上显示伤害，若 `#580` 最终保留枪械弹药体系则统一在材料图鉴展示子弹伤害（`#42`）；全部新增文案均走显式翻译键。
