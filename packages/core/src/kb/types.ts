@@ -112,6 +112,21 @@ export interface MaterialEn extends LocalizedEn {
   common?: string;
 }
 
+/** 词条来源大类：批量可替换（规则/知识库派生）或杂项静态（逐键覆写/专名/UI/书本/冻结附属）。 */
+export type EntryOriginKind = 'batch' | 'misc';
+
+/** 目标语言代码（可扩展，如 `zh_cn`、`zh_tw`、`zh_hk`、`ja_jp`、`en_us`）。 */
+export type LocaleCode = 'zh_cn' | 'zh_tw' | 'zh_hk' | 'ja_jp' | 'en_us' | (string & {});
+
+/** 扩展目标语种的词条本地化结构（向后兼容，不破坏现有 `en`/`zh` 记录）。 */
+export interface LocalizedLocaleTerm {
+  canonical: string;
+  aliases?: string[];
+  legacy?: LegacyTermEntry[];
+  pattern?: string;
+  dedupSuffix?: string[];
+}
+
 /** 材料与术语共用的中文模型。 */
 export interface LocalizedZh {
   canonical: string;
@@ -161,6 +176,7 @@ export interface MaterialRecord {
   keys: MaterialKeys;
   en: MaterialEn;
   zh: LocalizedZh;
+  locales?: Record<string, LocalizedLocaleTerm>;
   symbol?: MaterialSymbol;
   category: MaterialCategory;
   states: MaterialState[];
@@ -187,6 +203,7 @@ export interface GlossaryRecord {
   keys?: GlossaryKeys;
   en: LocalizedEn;
   zh: LocalizedZh;
+  locales?: Record<string, LocalizedLocaleTerm>;
   /** 词条构词模板（形态前缀、修饰词等）。 */
   pattern?: GlossaryPattern;
   /** 拼接 `{mat}` 时需去重的尾部后缀列表（如 `["矿"]`、`["粉"]`、`["岩石"]`）。 */
@@ -212,6 +229,7 @@ export interface GlossaryMultiArgTemplate {
   key: string;
   en: string;
   zh: string;
+  locales?: Record<string, string>;
   reason: string;
 }
 
@@ -225,6 +243,7 @@ export interface GlossaryDomainTemplate {
   domain: TemplateMaterialDomain;
   en: string;
   zh: string;
+  locales?: Record<string, string>;
   reason?: string;
 }
 
@@ -249,7 +268,7 @@ export interface DerivationFamily {
   id: string;
   kind: 'derived';
   description: string;
-  template?: { en: string; zh: string };
+  template?: { en: string; zh: string; locales?: Record<string, string> };
   keyPatterns: string[];
   flags?: string;
 }
@@ -295,6 +314,8 @@ export interface MojangEraRule {
 export interface MojangErasConfig {
   version: 1;
   description?: string;
+  /** 适用语言代码，缺省为 `zh_cn`，避免中文时期规则误作用于非中文目标。 */
+  locale?: string;
   canonicalEra: EraProfileId;
   profiles: Record<EraProfileId, MojangEraProfileMeta>;
   rules: MojangEraRule[];
@@ -309,6 +330,7 @@ export interface EntityRecord {
   keys: MaterialKeys;
   en: LocalizedEn;
   zh: LocalizedZh;
+  locales?: Record<string, LocalizedLocaleTerm>;
   notes?: string;
 }
 

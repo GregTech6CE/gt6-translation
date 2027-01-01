@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "description": "GT6 1.7.10 第三方附属冻结覆盖层清单；供 CLI 与前端 REPL 统一读取与独立开关。",
+  "addons": [
+    {
+      "id": "qwertech",
+      "displayName": {
+        "zh_cn": "QwerTech（历史冻结层）",
+        "en_us": "QwerTech (Frozen Overlay)",
+        "ja_jp": "QwerTech（凍結オーバーレイ）"
+      },
+      "file": "qwertech.lang",
+      "status": "frozen-overlay",
+      "locale": "zh_cn",
+      "eraNormalize": true,
+      "defaultEnabled": false,
+      "entryCount": 5637,
+      "notes": "1.7.10 第三方附属 QwerTech 静态冻结覆盖层，核心 GT6 本体键始终优先。"
+    },
+    {
+      "id": "gtweapons",
+      "displayName": {
+        "zh_cn": "GTWeapons（历史冻结层）",
+        "en_us": "GTWeapons (Frozen Overlay)",
+        "ja_jp": "GTWeapons（凍結オーバーレイ）"
+      },
+      "file": "gtweapons.lang",
+      "status": "frozen-overlay",
+      "locale": "zh_cn",
+      "eraNormalize": true,
+      "defaultEnabled": false,
+      "entryCount": 681,
+      "notes": "1.7.10 第三方附属 GTWeapons 静态冻结覆盖层。"
+    },
+    {
+      "id": "void-dweller",
+      "displayName": {
+        "zh_cn": "Void Dweller（历史冻结层）",
+        "en_us": "Void Dweller (Frozen Overlay)",
+        "ja_jp": "Void Dweller（凍結オーバーレイ）"
+      },
+      "file": "void-dweller.lang",
+      "status": "frozen-overlay",
+      "locale": "zh_cn",
+      "eraNormalize": true,
+      "defaultEnabled": false,
+      "entryCount": 626,
+      "notes": "1.7.10 第三方附属 Void Dweller 静态冻结覆盖层；部分材料保留历史旧译。"
+    }
+  ]
+}
