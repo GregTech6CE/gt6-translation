@@ -31,23 +31,25 @@ Node server 只在开发环境存在。**不提供生产版 Node web 服务**；
 - 源/golden/unknown 文件通过 File API 上传；目标/unknown 通过 Blob 下载。
 - 不支持 legacy `config.yml` 导入；浏览器只处理 JSONC。
 
-### 1.3 能力矩阵
+### 1.3 能力矩阵（与当前实现对齐）
+
+> 状态说明：`已实现` 表示仓库代码已落地并通过测试；`规划中（#58 Phase 4）` 表示协议或前端工作台正在重构迁移中。
 
 | 能力 | Node CLI | Node dev web | 浏览器生产 web |
 | --- | --- | --- | --- |
-| 运行全部条目 | 是 | 是 | 是 |
-| 运行任意 key 列表 | 是 | 是 | 是 |
-| 运行单 key | 是 | 是 | 是 |
-| 任意开始/停止 | 是（进程内 worker） | 是（终止 worker） | 是（终止 worker） |
-| 时间指标 | 是 | 是 | 是 |
-| 空间指标 | Node 进程内存 | worker/进程内存 | 尽力而为 |
-| 上传源语言文件 | 读取仓库/参数路径 | 读取仓库文件（HTTP 通道已提供，UI 上传未启用） | File API |
-| 下载目标语言文件 | 写 dist | 写 dist（HTTP 下载通道已提供） | Blob 下载 |
-| 查看/修改配置 | 只读 | 读写仓库配置 | 内存编辑 + 导出 |
-| 对比 golden | 是 | 是 | 是（上传 golden） |
-| 对比两次运行 | 文本/记录 | 是 | 是（最近 N 次） |
-| 修改仓库默认配置 | 否 | 是（node dev server 独占写） | 否 |
-| legacy config.yml 导入 | 否 | 是 | 否 |
+| 运行全部条目 | 已实现 | 已实现 | 已实现 |
+| 运行任意 key 列表（`keys[]`） | 已实现（runtime 支持） | 规划中（#58 Phase 4） | 规划中（#58 Phase 4） |
+| 运行单 key / trace | 已实现（`testEntry` / `explainGt6Key` / `explainGt6ceKey`） | 已实现（Legacy trace） | 已实现（Legacy trace；双轨解释见 #58 Phase 4） |
+| 任意开始/停止 | 已实现（终止 worker） | 已实现（终止 worker） | 已实现（终止 worker；协作式取消见 #58 Phase 4） |
+| 时间指标 | 已实现（含 `@gt6tg/bench` 分阶段与 p50/p95/p99） | 已实现 | 已实现 |
+| 空间指标 | Node 进程内存 + GC 暂停（`bench`） | worker/进程内存 | 尽力而为 |
+| 上传源语言文件 | 读取仓库/参数路径 | 读取仓库文件（HTTP 通道已提供） | 已实现（当前 `file.text()`；Transferable 零拷贝见 #58 Phase 4） |
+| 下载目标语言文件 | 写 dist | 写 dist（HTTP 下载通道已提供） | 已实现（Blob 下载） |
+| 查看/修改配置 | 只读 | 读写仓库配置 | 内存编辑 + 导出（#58 Phase 4 转为只读可解释 REPL） |
+| 对比 golden / 两次运行 | 已实现 | 已实现 | 已实现（当前部分 diff 在主线程；全 Worker 化见 #58 Phase 4） |
+| GT6CE `NameExpr` 与多语种/时期/附属解释 | 已实现（`@gt6tg/core`） | 规划中（#58 Phase 4） | 规划中（#58 Phase 4） |
+| GitHub Raw 动态拉取与解耦内置样本 | — | — | 规划中（#58 Phase 4） |
+| legacy `config.yml` 导入 | 否（CLI 读 JSONC） | 已实现 | 否（#58 Phase 4 按需支持） |
 
 ---
 
@@ -55,22 +57,24 @@ Node server 只在开发环境存在。**不提供生产版 Node web 服务**；
 
 ```
 packages/
-  legacy/   原始 C++ 替换器与 workplace 语料（不变）
-  core/     纯算法 + 配置 schema/解析/lint + Hook + 共用领域类型
+  legacy/   原始 C++ 替换器与 workplace 语料（只读基线与可选原生对照）
+  core/     双轨纯 TS 算法（Track A: GT6CE NameExpr / GT6 KB 合成；Track B: pattern/stream/forward/auto）+ 配置 + Hook + 领域类型
   runtime/  EngineHost、JobRunner、编译缓存、传输无关协议
   node/     Node 适配：CLI、dev server、worker_threads、文件系统、配置/产物/perf
-  web/      Vue 面板式控制台 + Worker 入口 + Worker/WS 客户端
+  web/      Vue 3 + Naive UI 静态/dev 控制台 + Dedicated Worker 入口
+  bench/    仓库内可复现基准套件（确定性生成器、Node/Worker/可选 C++ Runner、Browser Worker schema）
 ```
 
 ### 2.1 职责
 
 | 包 | 职责 | 运行环境 |
 | --- | --- | --- |
-| `core` | 分词、编译、匹配、生成、单条 trace、parity 比较原语、配置 schema/JSONC 解析/lint、Hook 类型、领域类型 | Node / 浏览器 Worker（同构） |
+| `core` | Track A（GT6CE `NameExpr` AST / `TagNameTranslations`、GT6 KB 5 阶段合成、多语种与 Mojang 时期档位）、Track B（`pattern`/`stream`/`forward`/`auto`、单条 trace、parity 原语）、配置 schema/lint、Hook、领域类型 | Node / 浏览器 Worker（同构，无 `node:*`） |
 | `runtime` | EngineHost、JobRunner、编译缓存、协议端点、客户端/传输接口、hash/clock 注入点 | Node / 浏览器 Worker（同构） |
 | `node` | CLI 门禁、dev server（web 静态托管 + WS/HTTP）、worker_threads 宿主、fs、配置写、dist/perf | 仅 Node |
-| `web` | 统一面板式 UI、浏览器 Worker 入口、Worker/WS 两种客户端、File API、历史对比 | 仅浏览器 |
-| `legacy` | C++ oracle 与职场语料 | 不参与 TS 依赖 |
+| `web` | 统一前端控制台、浏览器 Worker 入口、Worker/WS 客户端、File API、历史对比 | 仅浏览器 |
+| `bench` | 确定性合成语料（`real`/`scale4`/`explode`/`gt6-kb`/`gt6ce-template`）、多端 Runner 与回归报告 | 仅 Node / Playwright |
+| `legacy` | C++ oracle 与 workplace 语料（golden 已固化至 `fixtures/legacy-golden`） | 不参与 TS 依赖 |
 
 ### 2.2 依赖方向
 
@@ -373,26 +377,10 @@ VirtualWorkspace（BrowserBackend.virtualFiles） {
 
 ## 9. 时间与空间指标
 
-### 9.1 基线（当前真实语料，Node 24）
+### 9.1 基线（统一以 `@gt6tg/bench` 实测为准）
 
-| 指标 | 值 |
-| --- | --- |
-| 源文件 | 7,657,684 B |
-| fallback | 353,807 B |
-| golden | 7,375,784 B |
-| unknown golden | 171,669 B |
-| 配置 | 135,827 B |
-| compile | 约 16–35 ms（本次基线 34 ms） |
-| generate | 约 1.9 s |
-| source/output keys | 125,676 |
-| unknown | 774 |
-| sameAsEnglish | 1,986 |
-| conflictKeys | 724 |
-| matchedKeys | 118,457 |
-| patterns top/all | 993 / 2,866 |
-| lexEntries | 4,139 |
-| candidate buckets/items | 109,271 / 114,270 |
-| 记录时 heap / RSS（本次基线） | 约 205 MB / 419 MB（历史观测约 268 MB / 569 MB） |
+- 真实语料与合成语料（`real` / `scale4` / `explode` / `gt6-kb` / `gt6ce-template`）的冷/热分阶段耗时、`p50`/`p95`/`p99`、堆/RSS/GC 暂停及 C++ Release 对照，统一由 `packages/bench/results/latest.json` 记录并汇总于 [packages/core/docs/perf-evaluation.md](../packages/core/docs/perf-evaluation.md)。
+- 真实固化基线关键不变量（`fixtures/legacy-golden`）：`sourceKeys = 125,676`、`outputKeys = 125,676`、`unknownKeys = 774`、`conflictKeys = 724`（按 key 命名空间过滤后不同有效译文数 $> 1$）、`matchedKeys = 118,457`、输出指纹 `hash = db41064a4b4c34dd`、`roundTrip.ok = true`。
 
 ### 9.2 上报策略
 

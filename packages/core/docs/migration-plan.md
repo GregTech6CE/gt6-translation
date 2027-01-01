@@ -1,8 +1,12 @@
-# GregTech6 翻译工具迁移方案
+# [历史归档] GregTech6 翻译工具迁移方案
+
+> **[历史归档声明]** 本文写于 2026-10-23 迁移立项初期，保留作为项目演进历史背景，**不再作为当前实现规范**：
+> - 文中提及的 `packages/targets`、`packages/cli`、`packages/native` 与 `apps/web`（React + Monaco）目录布局已由 Rush 实际布局（`packages/legacy`、`packages/core`、`packages/runtime`、`packages/node`、`packages/web`、`packages/bench`）取代；
+> - 文中早期的 6 引擎原型（`forward`/`stream`/`token`/`grammar`/`flat-token`/`pattern`）与外部临时脚本基准数据已由仓库内双轨实现与 `@gt6tg/bench` 取代；
+> - 文中早期统计的冲突键 `122` 为旧脚本口径，当前全仓统一采用按 key 命名空间过滤后不同有效译文数 $> 1$ 的口径（真实语料 `conflictKeys = 724`）。
+> - 最新架构边界、双轨算法形式化规范与可复现基准报告，请以 [docs/architect.md](../../../docs/architect.md)、[algorithms.md](algorithms.md) 与 [perf-evaluation.md](perf-evaluation.md) 为准。
 
 > **monorepo 路径说明：** 原 `src/`、`workplace/` 已移动到 `packages/legacy/`；本文历史段落中的 `workplace/...` 均指 `packages/legacy/workplace/...`。
->
-> **架构更新（2026-10）：** 当前实现已拆为 `core`（纯算法/配置）、`runtime`（EngineHost/协议）、`node`（CLI/dev server/worker_threads）、`web`（统一前端/浏览器 Worker）。本文保留为迁移背景，当前边界以 [docs/architect.md](../../../docs/architect.md) 为准。
 
 
 日期：2026-10-23

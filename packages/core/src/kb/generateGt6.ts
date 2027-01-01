@@ -11,6 +11,7 @@
  */
 import { compileConfig } from '../compile-config.ts';
 import { generateFromEntries } from '../engine/apply.ts';
+import type { CompiledProject } from '../engine/compile.ts';
 import { testEntry } from '../engine/entryTest.ts';
 import { createTimer } from '../engine/timing.ts';
 import type { EntryTestResult } from '../types/api.ts';
@@ -241,6 +242,8 @@ export interface GenerateGt6Options {
   overlayMap?: ReadonlyMap<string, string>;
   addonMaps?: ReadonlyArray<Gt6AddonLayer>;
   templateConfig?: ProjectConfigV2;
+  /** 可选已预编译的 Pass 3 模板自动机（供批量/重复调用 `explainGt6Key` 复用，避免每次重编译）。 */
+  compiledTemplate?: CompiledProject;
   /** 可选参考词典（如既有译文），仅在显式提供时作为未命中兜底，默认关闭。 */
   fallbackLegacyMap?: ReadonlyMap<string, string>;
 }
@@ -1426,10 +1429,10 @@ export function explainGt6Key(
     }
   }
 
-  // Pass 3: Legacy Pattern template match (KB-injected)
-  if (options.templateConfig !== undefined && idx.zhDomain) {
-    const augmented = injectKbMaterialsIntoTemplateConfig(options.templateConfig, idx);
-    const compiled = compileConfig(augmented);
+  // Pass 3: Legacy Pattern template match (KB-injected or precompiled)
+  if ((options.compiledTemplate !== undefined || options.templateConfig !== undefined) && idx.zhDomain) {
+    const compiled =
+      options.compiledTemplate ?? compileConfig(injectKbMaterialsIntoTemplateConfig(options.templateConfig!, idx));
     const traceRes = testEntry(compiled, key, value, new Map());
     if (traceRes.selected !== undefined) {
       const { finalValue, eraDiff } = traceNormalizeEra(traceRes.selected.target, false);

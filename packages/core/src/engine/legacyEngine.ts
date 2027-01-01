@@ -4,6 +4,7 @@ import type { LangEntry } from '../types/lang';
 import type { TimingReport } from '../types/timing';
 import type { GenerationResult } from './apply';
 import { generateFromEntries } from './apply';
+import { PatternLimitExceededError } from './compile';
 import { generateWithForward } from './forward';
 import { generateWithStream } from './stream';
 
@@ -80,8 +81,7 @@ export function runLegacyEngine(
   try {
     compiled = compileConfig(config);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes('超过上限')) {
+    if (error instanceof PatternLimitExceededError) {
       const fallbackResult = generateWithStream(config, sourceEntries, fallbackEntries);
       return {
         ...fallbackResult,

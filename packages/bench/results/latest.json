@@ -1,0 +1,1034 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2027-01-01T22:19:23.621Z",
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v24.21.0",
+    "cores": 16,
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "gitHead": "51d232c2be0e367e7a54a9407709f463aeb706c5",
+    "gitBranch": "feat/issues-57-58"
+  },
+  "options": {
+    "warmup": 1,
+    "runs": 3,
+    "scenarios": ["real", "scale4", "explode", "gt6-kb", "gt6ce-template"]
+  },
+  "scenarios": [
+    {
+      "id": "real",
+      "description": "真实 GT6 1.7.10 固化基线语料（fixtures/legacy-golden）",
+      "inputSha256": "9ac52891b0ca82fe9994690702e443e0b71c2da58687f27c4d33376fb479133d",
+      "sourceKeys": 125676,
+      "extraMeta": {
+        "fallbackKeys": 6673,
+        "goldenKeys": 125676,
+        "expectedUnknown": 774
+      }
+    },
+    {
+      "id": "scale4",
+      "description": "4× Addon 命名空间伸缩合成语料（502,704 键 / 4 份独立规则图）",
+      "seed": 1396916532,
+      "inputSha256": "9649c0c457073c2312f9ee59e39e3b5330d21065155304be9446ac40c54b0ef8",
+      "sourceKeys": 502704,
+      "extraMeta": {
+        "replicas": 4,
+        "generatorBlocks": 632
+      }
+    },
+    {
+      "id": "explode",
+      "description": "高扇出组合爆炸语料（真实基线 + 2000×2000=4,000,000 对 / 100 命中）",
+      "seed": 1163415628,
+      "inputSha256": "16df36f26fefa882992d325ec810b4c4af382774a7a9261a2f055d600cb9ccc1",
+      "sourceKeys": 125776,
+      "extraMeta": {
+        "syntheticPairs": 4000000,
+        "syntheticHits": 100
+      }
+    },
+    {
+      "id": "gt6-kb",
+      "description": "GT6 6.17.07 知识库 5 阶段声明式生成语料（125,704 核心键 + 3,568 overlay + 6,944 附属键）",
+      "inputSha256": "e9b09a2bc363f1807eefb98b1002f29a6521d0bab40db38a8450d4c5c0a783b7",
+      "sourceKeys": 125704,
+      "extraMeta": {
+        "materials": 1314,
+        "glossary": 285,
+        "entities": 1610,
+        "overlayKeys": 3568,
+        "addonCount": 3
+      }
+    },
+    {
+      "id": "gt6ce-template",
+      "description": "GT6CE NameExpr AST 批量求值基准（20,000 个三语表达式，覆盖域特化/词槽/宿岩/覆写）",
+      "seed": 1196701251,
+      "inputSha256": "caef63b347cbc1a74435cdab1320a54abba7b2f84fc4e3b3dc80f637061c0e5b",
+      "sourceKeys": 20000,
+      "extraMeta": {
+        "usedSiblingGt6ceLangs": true,
+        "enKeys": 14071,
+        "zhKeys": 14116,
+        "jaKeys": 14071
+      }
+    }
+  ],
+  "entries": [
+    {
+      "id": "real:pattern:node-main",
+      "scenario": "real",
+      "track": "track-b",
+      "engine": "pattern",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "parse": 88.29,
+        "compile": 51.97,
+        "match": 1102.91,
+        "dedupe": 21.87,
+        "apply": 53.25,
+        "write": 40.69,
+        "total": 1359.38
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 1234.43,
+          "p50": 1261.98,
+          "p95": 1269.52,
+          "p99": 1270.19,
+          "max": 1270.36,
+          "mean": 1255.59,
+          "stddev": 15.35,
+          "samples": [1270.36, 1234.43, 1261.98]
+        },
+        "stagesMedianMs": {
+          "total": 1261.98,
+          "parse": 84.72,
+          "compile": 26.85,
+          "match": 1038.1,
+          "dedupe": 22.39,
+          "apply": 47.38,
+          "write": 29.15
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 301885344,
+        "rssBytes": 778313728,
+        "maxRssKb": 812196
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "db41064a4b4c34dd",
+        "expectedHash": "db41064a4b4c34dd",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 125676,
+        "outputKeys": 125676,
+        "unknownKeys": 774,
+        "conflictKeys": 724
+      }
+    },
+    {
+      "id": "real:stream:node-main",
+      "scenario": "real",
+      "track": "track-b",
+      "engine": "stream",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "parse": 72.25,
+        "compile": 1.28,
+        "match": 421.07,
+        "apply": 94.23,
+        "write": 38.72,
+        "total": 627.93
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 489.69,
+          "p50": 496.61,
+          "p95": 574.54,
+          "p99": 581.47,
+          "max": 583.2,
+          "mean": 523.17,
+          "stddev": 42.54,
+          "samples": [489.69, 583.2, 496.61]
+        },
+        "stagesMedianMs": {
+          "total": 496.61,
+          "parse": 67.95,
+          "compile": 1.21,
+          "match": 315.08,
+          "apply": 77.92,
+          "write": 36.72
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 383260848,
+        "rssBytes": 816631808,
+        "maxRssKb": 849064
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "db41064a4b4c34dd",
+        "expectedHash": "db41064a4b4c34dd",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 125676,
+        "outputKeys": 125676,
+        "unknownKeys": 774,
+        "conflictKeys": 724
+      }
+    },
+    {
+      "id": "real:forward:node-main",
+      "scenario": "real",
+      "track": "track-b",
+      "engine": "forward",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "parse": 66.33,
+        "compile": 1.2,
+        "match": 350.17,
+        "apply": 123.87,
+        "write": 40.8,
+        "total": 582.69
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 602.82,
+          "p50": 635.33,
+          "p95": 665.75,
+          "p99": 668.45,
+          "max": 669.13,
+          "mean": 635.76,
+          "stddev": 27.07,
+          "samples": [635.33, 669.13, 602.82]
+        },
+        "stagesMedianMs": {
+          "total": 635.33,
+          "parse": 69.04,
+          "compile": 0.99,
+          "match": 398.37,
+          "apply": 125.85,
+          "write": 40.81
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 613960080,
+        "rssBytes": 1070100480,
+        "maxRssKb": 1073640
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "db41064a4b4c34dd",
+        "expectedHash": "db41064a4b4c34dd",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 125676,
+        "outputKeys": 125676,
+        "unknownKeys": 774,
+        "conflictKeys": 724
+      }
+    },
+    {
+      "id": "real:pattern:node-worker",
+      "scenario": "real",
+      "track": "track-b",
+      "engine": "pattern (worker_threads)",
+      "runner": "node-worker",
+      "status": "ok",
+      "cold": {
+        "compile": 31.12,
+        "match": 830.26,
+        "dedupe": 20.05,
+        "apply": 41.2,
+        "total": 1187.67,
+        "extra": {
+          "workerGenerateMs": 974.71,
+          "workerOverheadMs": 181.84
+        }
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 945.34,
+          "p50": 986.97,
+          "p95": 1010.35,
+          "p99": 1012.43,
+          "max": 1012.95,
+          "mean": 981.75,
+          "stddev": 27.85,
+          "samples": [1012.95, 986.97, 945.34]
+        },
+        "stagesMedianMs": {
+          "total": 986.97,
+          "compile": 0,
+          "match": 765.67,
+          "dedupe": 16.3,
+          "apply": 40.31,
+          "extra": {
+            "workerGenerateMs": 905.61,
+            "workerOverheadMs": 84.86
+          }
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 593528672,
+        "rssBytes": 1439092736,
+        "maxRssKb": 1409144
+      },
+      "gc": {
+        "count": 146,
+        "totalPauseMs": 1050.75,
+        "maxPauseMs": 82.53
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "db41064a4b4c34dd",
+        "expectedHash": "db41064a4b4c34dd",
+        "sourceKeys": 125676,
+        "outputKeys": 125676,
+        "unknownKeys": 774,
+        "conflictKeys": 724
+      }
+    },
+    {
+      "id": "real:cpp-legacy:legacy-cpp",
+      "scenario": "real",
+      "track": "legacy-oracle",
+      "engine": "cpp-legacy (Release)",
+      "runner": "legacy-cpp",
+      "status": "ok",
+      "cold": {
+        "total": 1403.19
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 1404.81,
+          "p50": 1421.63,
+          "p95": 1435.15,
+          "p99": 1436.35,
+          "max": 1436.65,
+          "mean": 1421.03,
+          "stddev": 13.01,
+          "samples": [1421.63, 1436.65, 1404.81]
+        },
+        "stagesMedianMs": {
+          "total": 1421.63
+        }
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "db41064a4b4c34dd",
+        "expectedHash": "db41064a4b4c34dd",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 125676,
+        "outputKeys": 125676,
+        "unknownKeys": 774
+      },
+      "details": {
+        "binaryRelative": "legacy/build-rush/Release/GT6TG.exe",
+        "note": "端到端进程墙钟耗时（含进程启动、YAML 解析、全量笛卡尔积生成与写盘）"
+      }
+    },
+    {
+      "id": "scale4:pattern:node-main",
+      "scenario": "scale4",
+      "track": "track-b",
+      "engine": "pattern",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "compile": 115.65,
+        "match": 4026.41,
+        "dedupe": 172.52,
+        "apply": 404.52,
+        "total": 4719.15
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 4246.35,
+          "p50": 4367.9,
+          "p95": 4403.97,
+          "p99": 4407.18,
+          "max": 4407.98,
+          "mean": 4340.74,
+          "stddev": 68.72,
+          "samples": [4407.98, 4367.9, 4246.35]
+        },
+        "stagesMedianMs": {
+          "total": 4367.9,
+          "compile": 79.69,
+          "match": 3724.41,
+          "dedupe": 162.82,
+          "apply": 404.79
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 1582845376,
+        "rssBytes": 1864699904,
+        "maxRssKb": 1821000
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "51ef7ff356ff1f65",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 502704,
+        "outputKeys": 502704,
+        "unknownKeys": 3096,
+        "conflictKeys": 2896
+      }
+    },
+    {
+      "id": "scale4:stream:node-main",
+      "scenario": "scale4",
+      "track": "track-b",
+      "engine": "stream",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "compile": 2.87,
+        "match": 1249.27,
+        "apply": 595.2,
+        "total": 1847.39
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 1666.35,
+          "p50": 1687.62,
+          "p95": 1688.56,
+          "p99": 1688.64,
+          "max": 1688.66,
+          "mean": 1680.88,
+          "stddev": 10.28,
+          "samples": [1687.62, 1666.35, 1688.66]
+        },
+        "stagesMedianMs": {
+          "total": 1687.62,
+          "compile": 2.82,
+          "match": 1108.08,
+          "apply": 563.71
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 1266084856,
+        "rssBytes": 1886322688,
+        "maxRssKb": 1842116
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "51ef7ff356ff1f65",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 502704,
+        "outputKeys": 502704,
+        "unknownKeys": 3096,
+        "conflictKeys": 2896
+      }
+    },
+    {
+      "id": "scale4:forward:node-main",
+      "scenario": "scale4",
+      "track": "track-b",
+      "engine": "forward",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "compile": 2.86,
+        "match": 1792.61,
+        "apply": 687.06,
+        "total": 2482.59
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 2291.44,
+          "p50": 2351.72,
+          "p95": 2576.59,
+          "p99": 2596.57,
+          "max": 2601.57,
+          "mean": 2414.91,
+          "stddev": 134.26,
+          "samples": [2351.72, 2601.57, 2291.44]
+        },
+        "stagesMedianMs": {
+          "total": 2351.72,
+          "compile": 2.81,
+          "match": 1686.02,
+          "apply": 662.86
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 1557356704,
+        "rssBytes": 2407731200,
+        "maxRssKb": 2383544
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "51ef7ff356ff1f65",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 502704,
+        "outputKeys": 502704,
+        "unknownKeys": 3096,
+        "conflictKeys": 2896
+      }
+    },
+    {
+      "id": "explode:pattern:node-main",
+      "scenario": "explode",
+      "track": "track-b",
+      "engine": "pattern",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "compile": 108.14,
+        "match": 966.87,
+        "dedupe": 15.97,
+        "apply": 42.81,
+        "total": 1133.82
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 1039.91,
+          "p50": 1083.82,
+          "p95": 1117.62,
+          "p99": 1120.63,
+          "max": 1121.38,
+          "mean": 1081.7,
+          "stddev": 33.29,
+          "samples": [1121.38, 1083.82, 1039.91]
+        },
+        "stagesMedianMs": {
+          "total": 1083.82,
+          "compile": 30.52,
+          "match": 986.4,
+          "dedupe": 16.64,
+          "apply": 42.95
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 910670848,
+        "rssBytes": 2370449408,
+        "maxRssKb": 2383544
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "990f2ce8312c21fe",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 125776,
+        "outputKeys": 125776,
+        "unknownKeys": 774,
+        "conflictKeys": 724
+      }
+    },
+    {
+      "id": "explode:stream:node-main",
+      "scenario": "explode",
+      "track": "track-b",
+      "engine": "stream",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "compile": 2.01,
+        "match": 1140.18,
+        "apply": 78.54,
+        "total": 1220.75
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 1294.87,
+          "p50": 1416.07,
+          "p95": 1430.97,
+          "p99": 1432.29,
+          "max": 1432.62,
+          "mean": 1381.19,
+          "stddev": 61.41,
+          "samples": [1294.87, 1432.62, 1416.07]
+        },
+        "stagesMedianMs": {
+          "total": 1416.07,
+          "compile": 2.03,
+          "match": 1344.52,
+          "apply": 69.97
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 1279353416,
+        "rssBytes": 2444017664,
+        "maxRssKb": 2386740
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "990f2ce8312c21fe",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 125776,
+        "outputKeys": 125776,
+        "unknownKeys": 774,
+        "conflictKeys": 724
+      }
+    },
+    {
+      "id": "explode:forward:node-main",
+      "scenario": "explode",
+      "track": "track-b",
+      "engine": "forward",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "compile": 2.02,
+        "match": 5214.04,
+        "apply": 139.92,
+        "total": 5355.99
+      },
+      "warm": {
+        "warmupRuns": 0,
+        "measuredRuns": 2,
+        "totalMs": {
+          "count": 2,
+          "min": 4471.95,
+          "p50": 5187.59,
+          "p95": 5831.66,
+          "p99": 5888.91,
+          "max": 5903.22,
+          "mean": 5187.59,
+          "stddev": 715.64,
+          "samples": [5903.22, 4471.95]
+        },
+        "stagesMedianMs": {
+          "total": 5187.59,
+          "compile": 2.22,
+          "match": 5048.98,
+          "apply": 136.38
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 5526478984,
+        "rssBytes": 5863030784,
+        "maxRssKb": 5725620
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "990f2ce8312c21fe",
+        "mismatch": 0,
+        "unknownMismatch": 0,
+        "sourceKeys": 125776,
+        "outputKeys": 125776,
+        "unknownKeys": 774,
+        "conflictKeys": 724
+      }
+    },
+    {
+      "id": "gt6-kb:generateGt6-core-only:node-main",
+      "scenario": "gt6-kb",
+      "track": "track-a",
+      "engine": "generateGt6(core-only)",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "compile": 4.45,
+        "match": 766.92,
+        "apply": 529.19,
+        "write": 38.74,
+        "total": 1339.82,
+        "extra": {
+          "index": 4.45,
+          "pass12": 766.92,
+          "pass3": 0.19,
+          "pass45": 20.75,
+          "eraAudit": 508.44,
+          "sort": 38.74
+        }
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 1044.53,
+          "p50": 1051.11,
+          "p95": 1062.8,
+          "p99": 1063.84,
+          "max": 1064.1,
+          "mean": 1053.25,
+          "stddev": 8.13,
+          "samples": [1051.11, 1044.53, 1064.1]
+        },
+        "stagesMedianMs": {
+          "total": 1051.11,
+          "compile": 2.93,
+          "match": 505.26,
+          "apply": 511.13,
+          "write": 34.67,
+          "extra": {
+            "index": 2.93,
+            "pass12": 505.26,
+            "pass3": 0.16,
+            "pass45": 15.26,
+            "eraAudit": 495.87,
+            "sort": 34.67
+          }
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 542552368,
+        "rssBytes": 5084213248,
+        "maxRssKb": 5825352
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "cec458e3c09cc01d",
+        "sourceKeys": 125704,
+        "outputKeys": 125879,
+        "unknownKeys": 10572
+      },
+      "details": {
+        "directKb": 4238,
+        "oredictSynthesized": 107028,
+        "overlayMatched": 4041,
+        "addonAppended": 0,
+        "eraAuditViolations": 0
+      }
+    },
+    {
+      "id": "gt6-kb:generateGt6-with-addons:node-main",
+      "scenario": "gt6-kb",
+      "track": "track-a",
+      "engine": "generateGt6(with-addons)",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "compile": 2.24,
+        "match": 496.17,
+        "apply": 562.62,
+        "write": 41.03,
+        "total": 1102.23,
+        "extra": {
+          "index": 2.24,
+          "pass12": 496.17,
+          "pass3": 0.15,
+          "pass45": 41.19,
+          "eraAudit": 521.43,
+          "sort": 41.03
+        }
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 1096.01,
+          "p50": 1112.43,
+          "p95": 1116.89,
+          "p99": 1117.29,
+          "max": 1117.39,
+          "mean": 1108.61,
+          "stddev": 9.14,
+          "samples": [1096.01, 1112.43, 1117.39]
+        },
+        "stagesMedianMs": {
+          "total": 1112.43,
+          "compile": 2.26,
+          "match": 499.26,
+          "apply": 560.9,
+          "write": 41.46,
+          "extra": {
+            "index": 2.26,
+            "pass12": 499.26,
+            "pass3": 0.16,
+            "pass45": 40.64,
+            "eraAudit": 521.64,
+            "sort": 41.46
+          }
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 776631584,
+        "rssBytes": 5230247936,
+        "maxRssKb": 5825352
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "8377e0706a3a203d",
+        "sourceKeys": 125704,
+        "outputKeys": 132823,
+        "unknownKeys": 10572
+      },
+      "details": {
+        "directKb": 4238,
+        "oredictSynthesized": 107028,
+        "overlayMatched": 4041,
+        "addonAppended": 6944,
+        "eraAuditViolations": 0
+      }
+    },
+    {
+      "id": "gt6ce-template:nameExpr-en_us:node-main",
+      "scenario": "gt6ce-template",
+      "track": "track-a",
+      "engine": "gt6ce-nameExpr(en_us)",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "apply": 21.76,
+        "total": 21.76
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 13.96,
+          "p50": 15.18,
+          "p95": 28.36,
+          "p99": 29.53,
+          "max": 29.82,
+          "mean": 19.65,
+          "stddev": 7.21,
+          "samples": [29.82, 15.18, 13.96]
+        },
+        "stagesMedianMs": {
+          "total": 15.18,
+          "apply": 15.18
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 766242104,
+        "rssBytes": 5214777344,
+        "maxRssKb": 5825352
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "a31e54f12486cccd",
+        "sourceKeys": 20000,
+        "outputKeys": 20000
+      },
+      "details": {
+        "locale": "en_us",
+        "usedSiblingGt6ceLangs": true,
+        "nsPerEval": 759
+      }
+    },
+    {
+      "id": "gt6ce-template:nameExpr-zh_cn:node-main",
+      "scenario": "gt6ce-template",
+      "track": "track-a",
+      "engine": "gt6ce-nameExpr(zh_cn)",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "apply": 15.65,
+        "total": 15.65
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 12.8,
+          "p50": 13.69,
+          "p95": 19.05,
+          "p99": 19.53,
+          "max": 19.65,
+          "mean": 15.38,
+          "stddev": 3.04,
+          "samples": [19.65, 13.69, 12.8]
+        },
+        "stagesMedianMs": {
+          "total": 13.69,
+          "apply": 13.69
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 771867096,
+        "rssBytes": 5215199232,
+        "maxRssKb": 5825352
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "80f71c5894113b11",
+        "sourceKeys": 20000,
+        "outputKeys": 20000
+      },
+      "details": {
+        "locale": "zh_cn",
+        "usedSiblingGt6ceLangs": true,
+        "nsPerEval": 684.5
+      }
+    },
+    {
+      "id": "gt6ce-template:nameExpr-ja_jp:node-main",
+      "scenario": "gt6ce-template",
+      "track": "track-a",
+      "engine": "gt6ce-nameExpr(ja_jp)",
+      "runner": "node-main",
+      "status": "ok",
+      "cold": {
+        "apply": 14.25,
+        "total": 14.25
+      },
+      "warm": {
+        "warmupRuns": 1,
+        "measuredRuns": 3,
+        "totalMs": {
+          "count": 3,
+          "min": 13.85,
+          "p50": 14.42,
+          "p95": 18.43,
+          "p99": 18.78,
+          "max": 18.87,
+          "mean": 15.71,
+          "stddev": 2.24,
+          "samples": [18.87, 14.42, 13.85]
+        },
+        "stagesMedianMs": {
+          "total": 14.42,
+          "apply": 14.42
+        }
+      },
+      "memory": {
+        "heapUsedBytes": 771685072,
+        "rssBytes": 5215395840,
+        "maxRssKb": 5825352
+      },
+      "gc": {
+        "count": 0,
+        "totalPauseMs": 0,
+        "maxPauseMs": 0
+      },
+      "parity": {
+        "checked": true,
+        "ok": true,
+        "outputHash": "58566716c69101d2",
+        "sourceKeys": 20000,
+        "outputKeys": 20000
+      },
+      "details": {
+        "locale": "ja_jp",
+        "usedSiblingGt6ceLangs": true,
+        "nsPerEval": 721
+      }
+    }
+  ],
+  "browserWorker": {
+    "status": "pending",
+    "reason": "awaiting-phase4-static-repl-and-phase5-playwright-runner"
+  }
+}
