@@ -16,12 +16,12 @@ import { collectTransferables, type DataSourcePayload } from '../data/sources';
 import { createBrowserEngine, type BrowserEngine } from './browser-client';
 
 export interface ReplClientFactory {
-  create(): { client: CoreClient; terminate(): void };
+  create(onWorkerError?: (message: string) => void): { client: CoreClient; terminate(): void };
 }
 
 const defaultFactory: ReplClientFactory = {
-  create(): BrowserEngine {
-    return createBrowserEngine();
+  create(onWorkerError?: (message: string) => void): BrowserEngine {
+    return createBrowserEngine(onWorkerError);
   },
 };
 
@@ -31,12 +31,20 @@ const defaultFactory: ReplClientFactory = {
  */
 export class ReplWorkerClient {
   private engine: { client: CoreClient; terminate(): void } | null = null;
+  private errorHandler: ((message: string) => void) | undefined;
 
   constructor(private readonly factory: ReplClientFactory = defaultFactory) {}
 
+  onWorkerError(handler: (message: string) => void): void {
+    this.errorHandler = handler;
+  }
+
   private ensureClient(): CoreClient {
     if (!this.engine) {
-      this.engine = this.factory.create();
+      this.engine = this.factory.create((message) => {
+        this.engine = null;
+        this.errorHandler?.(message);
+      });
     }
     return this.engine.client;
   }

@@ -1,4 +1,3 @@
-import { dateEnUS, dateJaJP, dateZhCN, enUS, jaJP, zhCN } from 'naive-ui';
 import { computed, ref } from 'vue';
 import { enUSMessages } from './en-US';
 import { jaJPMessages } from './ja-JP';
@@ -31,7 +30,7 @@ function detectInitialUiLocale(): UiLocale {
     } catch {
       // Ignore storage access failures in restricted contexts.
     }
-    const nav = window.navigator.language.toLowerCase();
+    const nav = (window.navigator?.language ?? '').toLowerCase();
     if (nav.startsWith('ja')) return 'ja-JP';
     if (nav.startsWith('en')) return 'en-US';
   }
@@ -71,23 +70,9 @@ export function setUiLocale(locale: UiLocale): void {
 export function useI18n() {
   const messages = computed(() => MESSAGES_BY_LOCALE[currentUiLocale.value]);
 
-  const naiveLocale = computed(() => {
-    if (currentUiLocale.value === 'en-US') return enUS;
-    if (currentUiLocale.value === 'ja-JP') return jaJP;
-    return zhCN;
-  });
-
-  const naiveDateLocale = computed(() => {
-    if (currentUiLocale.value === 'en-US') return dateEnUS;
-    if (currentUiLocale.value === 'ja-JP') return dateJaJP;
-    return dateZhCN;
-  });
-
   return {
     uiLocale: currentUiLocale,
     messages,
-    naiveLocale,
-    naiveDateLocale,
     setUiLocale,
     formatTemplate,
   };

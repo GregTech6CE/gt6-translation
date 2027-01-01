@@ -1,25 +1,6 @@
 <script setup lang="ts">
   import type { EraProfileId } from '@gt6tg/core';
   import type { ReplTargetId } from '@gt6tg/runtime';
-  import {
-    NAlert,
-    NButton,
-    NCheckbox,
-    NCheckboxGroup,
-    NConfigProvider,
-    NGlobalStyle,
-    NLayout,
-    NLayoutContent,
-    NLayoutHeader,
-    NMessageProvider,
-    NRadioButton,
-    NRadioGroup,
-    NSelect,
-    NSpace,
-    NTabPane,
-    NTabs,
-    NTag,
-  } from 'naive-ui';
   import { computed, ref } from 'vue';
   import DualTrackLabView from './components/DualTrackLabView.vue';
   import EntryExplorerView from './components/EntryExplorerView.vue';
@@ -31,9 +12,10 @@
   import { useI18n, type TargetLocale, type UiLocale } from './i18n';
 
   const { state, loadPayload, reloadSample, cancel } = useRepl();
-  const { uiLocale, messages, naiveLocale, naiveDateLocale, setUiLocale } = useI18n();
+  const { uiLocale, messages, setUiLocale } = useI18n();
 
-  const activeTab = ref('explorer');
+  type TabId = 'explorer' | 'lab' | 'era-aliases' | 'kb';
+  const activeTab = ref<TabId>('explorer');
   const showSourceDrawer = ref(false);
 
   const uiLocaleOptions: Array<{ label: string; value: UiLocale }> = [
@@ -55,16 +37,23 @@
     { label: 'mc-1.20.1+', value: 'mc-1.20.1+' },
   ];
 
+  const tabs = computed<Array<{ id: TabId; label: string }>>(() => [
+    { id: 'explorer', label: messages.value.tabs.explorer },
+    { id: 'lab', label: messages.value.tabs.lab },
+    { id: 'era-aliases', label: messages.value.tabs.eraAliases },
+    { id: 'kb', label: messages.value.tabs.kb },
+  ]);
+
   const statusLabel = computed(() => {
     if (state.status === 'ready') return messages.value.app.workerReady;
     if (state.status === 'connecting') return messages.value.app.workerConnecting;
     return messages.value.app.workerError;
   });
 
-  const statusType = computed<'success' | 'warning' | 'error'>(() => {
-    if (state.status === 'ready') return 'success';
-    if (state.status === 'connecting') return 'warning';
-    return 'error';
+  const statusBadgeClass = computed(() => {
+    if (state.status === 'ready') return 'badge badge-success';
+    if (state.status === 'connecting') return 'badge badge-warning';
+    return 'badge badge-error';
   });
 
   const drawerSummary = computed<SourceDrawerSummary | null>(() => {
@@ -92,120 +81,152 @@
     state.target = next;
   }
 
+  function onUiLocaleChange(event: Event): void {
+    setUiLocale((event.target as HTMLSelectElement).value as UiLocale);
+  }
+
+  function toggleAddon(addonId: string, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    const next = new Set(state.enabledAddons);
+    if (checked) next.add(addonId);
+    else next.delete(addonId);
+    state.enabledAddons = [...next];
+  }
+
   function onLoadPayload(payload: DataSourcePayload, merge: boolean): void {
-    void loadPayload(payload, merge);
+    void loadPayload(payload, merge).catch(() => undefined);
   }
 </script>
 
 <template>
-  <n-config-provider :locale="naiveLocale" :date-locale="naiveDateLocale">
-    <n-global-style />
-    <n-message-provider>
-      <n-layout class="app-shell">
-        <n-layout-header bordered class="app-header">
-          <div>
-            <div class="brand-row">
-              <span class="app-title">{{ messages.app.title }}</span>
-              <n-tag size="small" type="info">{{ messages.app.readOnlyBadge }}</n-tag>
-            </div>
-            <div class="app-subtitle">{{ messages.app.subtitle }}</div>
-          </div>
-
-          <div class="header-actions">
-            <n-tag :type="statusType" size="small">{{ statusLabel }}</n-tag>
-            <n-tag v-if="state.summary" size="small" :type="state.summary.kb.loaded ? 'success' : 'warning'">
-              {{ state.summary.kb.loaded ? messages.sources.kbBoundBadge : messages.sources.kbUnboundBadge }}
-            </n-tag>
-            <n-select
-              :value="uiLocale"
-              :options="uiLocaleOptions"
-              size="small"
-              style="width: 112px"
-              @update:value="(v) => setUiLocale(v as UiLocale)"
-            />
-            <n-button size="small" type="primary" @click="showSourceDrawer = true">
-              {{ messages.controls.openSourceDrawer }}
-            </n-button>
-            <n-button size="small" :disabled="state.busy > 0" @click="reloadSample">
-              {{ messages.app.reload }}
-            </n-button>
-            <n-button v-if="state.busy > 0" size="small" type="error" @click="cancel">
-              {{ messages.app.cancel }}
-            </n-button>
-          </div>
-        </n-layout-header>
-
-        <!-- Global Read-Only Control Bar -->
-        <div class="control-bar">
-          <div class="control-group">
-            <span class="control-label">{{ messages.controls.targetLabel }}</span>
-            <n-radio-group :value="state.target" size="small" @update:value="onTargetChange">
-              <n-radio-button value="gt6ce" :disabled="!state.summary?.gt6ce.loaded">
-                {{ messages.controls.targetGt6ce }}
-              </n-radio-button>
-              <n-radio-button value="gt6-legacy" :disabled="!state.summary?.gt6Legacy.loaded">
-                {{ messages.controls.targetGt6Legacy }}
-              </n-radio-button>
-            </n-radio-group>
-          </div>
-
-          <div class="control-group">
-            <span class="control-label">{{ messages.controls.localeLabel }}</span>
-            <n-select v-model:value="state.locale" :options="targetLocaleOptions" size="small" style="width: 155px" />
-          </div>
-
-          <div class="control-group">
-            <span class="control-label">{{ messages.controls.eraLabel }}</span>
-            <n-select v-model:value="state.era" :options="eraOptions" size="small" style="width: 128px" />
-          </div>
-
-          <div
-            v-if="state.target === 'gt6-legacy' && state.summary && state.summary.gt6Legacy.addons.length > 0"
-            class="control-group"
-          >
-            <span class="control-label">{{ messages.controls.addonsLabel }}</span>
-            <n-checkbox-group v-model:value="state.enabledAddons">
-              <n-space :size="8">
-                <n-checkbox v-for="addon in state.summary.gt6Legacy.addons" :key="addon.id" :value="addon.id">
-                  {{ addon.id }}
-                </n-checkbox>
-              </n-space>
-            </n-checkbox-group>
-          </div>
-
-          <span v-if="state.summary" class="muted" style="margin-left: auto">
-            {{ messages.controls.dataSourceLabel }}: {{ state.summary.sourceMeta.label }}
-          </span>
+  <div class="app-shell">
+    <header class="app-header">
+      <div>
+        <div class="brand-row">
+          <span class="app-title">{{ messages.app.title }}</span>
+          <span class="badge badge-info">{{ messages.app.readOnlyBadge }}</span>
         </div>
+        <div class="app-subtitle">{{ messages.app.subtitle }}</div>
+      </div>
 
-        <n-layout-content class="app-content">
-          <n-alert v-if="state.error" type="error" closable class="global-error">
-            {{ state.error }}
-          </n-alert>
+      <div class="header-actions">
+        <span :class="statusBadgeClass">{{ statusLabel }}</span>
+        <span v-if="state.summary" class="badge" :class="state.summary.kb.loaded ? 'badge-success' : 'badge-warning'">
+          {{ state.summary.kb.loaded ? messages.sources.kbBoundBadge : messages.sources.kbUnboundBadge }}
+        </span>
+        <select
+          class="select-input"
+          :aria-label="messages.app.uiLangLabel"
+          :value="uiLocale"
+          @change="onUiLocaleChange"
+        >
+          <option v-for="opt in uiLocaleOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+        </select>
+        <button type="button" class="btn btn-primary" @click="showSourceDrawer = true">
+          {{ messages.controls.openSourceDrawer }}
+        </button>
+        <button type="button" class="btn" :disabled="state.busy > 0" @click="reloadSample">
+          {{ messages.app.reload }}
+        </button>
+        <button v-if="state.busy > 0" type="button" class="btn btn-danger" @click="cancel">
+          {{ messages.app.cancel }}
+        </button>
+      </div>
+    </header>
 
-          <n-tabs v-model:value="activeTab" type="line" animated>
-            <n-tab-pane name="explorer" :tab="messages.tabs.explorer">
-              <EntryExplorerView />
-            </n-tab-pane>
-            <n-tab-pane name="lab" :tab="messages.tabs.lab">
-              <DualTrackLabView />
-            </n-tab-pane>
-            <n-tab-pane name="era-aliases" :tab="messages.tabs.eraAliases">
-              <EraAliasesView />
-            </n-tab-pane>
-            <n-tab-pane name="kb" :tab="messages.tabs.kb">
-              <KbBrowserView />
-            </n-tab-pane>
-          </n-tabs>
-        </n-layout-content>
-      </n-layout>
+    <!-- Global Read-Only Control Bar -->
+    <div class="control-bar">
+      <div class="control-group">
+        <span class="control-label">{{ messages.controls.targetLabel }}</span>
+        <div class="seg-group" role="group" :aria-label="messages.controls.targetLabel">
+          <button
+            type="button"
+            class="seg-btn"
+            :aria-pressed="state.target === 'gt6ce'"
+            :disabled="!state.summary?.gt6ce.loaded"
+            @click="onTargetChange('gt6ce')"
+          >
+            {{ messages.controls.targetGt6ce }}
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            :aria-pressed="state.target === 'gt6-legacy'"
+            :disabled="!state.summary?.gt6Legacy.loaded"
+            @click="onTargetChange('gt6-legacy')"
+          >
+            {{ messages.controls.targetGt6Legacy }}
+          </button>
+        </div>
+      </div>
 
-      <SourceDrawer
-        v-model:show="showSourceDrawer"
-        :summary="drawerSummary"
-        :busy="state.busy > 0"
-        @load-payload="onLoadPayload"
-      />
-    </n-message-provider>
-  </n-config-provider>
+      <div class="control-group">
+        <label class="control-label" for="ctrl-locale">{{ messages.controls.localeLabel }}</label>
+        <select id="ctrl-locale" v-model="state.locale" class="select-input">
+          <option v-for="opt in targetLocaleOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="ctrl-era">{{ messages.controls.eraLabel }}</label>
+        <select id="ctrl-era" v-model="state.era" class="select-input">
+          <option v-for="opt in eraOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+        </select>
+      </div>
+
+      <div
+        v-if="state.target === 'gt6-legacy' && state.summary && state.summary.gt6Legacy.addons.length > 0"
+        class="control-group"
+      >
+        <span class="control-label">{{ messages.controls.addonsLabel }}</span>
+        <div class="row-wrap">
+          <label v-for="addon in state.summary.gt6Legacy.addons" :key="addon.id" class="check-pill">
+            <input
+              type="checkbox"
+              :checked="state.enabledAddons.includes(addon.id)"
+              @change="toggleAddon(addon.id, $event)"
+            />
+            <span>{{ addon.id }}</span>
+          </label>
+        </div>
+      </div>
+
+      <span v-if="state.summary" class="muted" style="margin-left: auto">
+        {{ messages.controls.dataSourceLabel }}: {{ state.summary.sourceMeta.label }}
+      </span>
+    </div>
+
+    <main class="app-content">
+      <div v-if="state.error" class="alert alert-error global-error">
+        <span>{{ state.error }}</span>
+        <button type="button" class="btn" @click="state.error = ''">×</button>
+      </div>
+
+      <div class="tab-bar" role="tablist">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          class="tab-btn"
+          :aria-selected="activeTab === tab.id"
+          @click="activeTab = tab.id"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
+
+      <EntryExplorerView v-if="activeTab === 'explorer'" />
+      <DualTrackLabView v-else-if="activeTab === 'lab'" />
+      <EraAliasesView v-else-if="activeTab === 'era-aliases'" />
+      <KbBrowserView v-else />
+    </main>
+
+    <SourceDrawer
+      v-model:show="showSourceDrawer"
+      :summary="drawerSummary"
+      :busy="state.busy > 0"
+      @load-payload="onLoadPayload"
+    />
+  </div>
 </template>

@@ -46,6 +46,11 @@ const state = reactive<ReplState>({
   datasetVersion: 0,
 });
 
+workerClient.onWorkerError((detail) => {
+  state.status = 'error';
+  state.error = detail;
+});
+
 let initialized = false;
 
 async function withBusy<T>(fn: () => Promise<T>): Promise<T> {

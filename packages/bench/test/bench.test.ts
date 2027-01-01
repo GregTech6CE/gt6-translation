@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   buildExplodeScenario,
@@ -5,8 +7,10 @@ import {
   findRepoRoot,
   loadRealLegacyScenario,
 } from '../src/generators/index.ts';
+import { pendingBrowserWorkerRecord, resolveBrowserBinary } from '../src/runners/browser.ts';
 import { runGt6ceNameExprNodeMainBench, runLegacyNodeMainBench } from '../src/runners/nodeMain.ts';
 import { mulberry32, percentile, summarizeDistribution } from '../src/stats.ts';
+import type { BenchmarkReport } from '../src/types.ts';
 
 describe('@gt6tg/bench 确定性生成器、统计工具与冒烟校验', () => {
   it('mulberry32 与 percentile / summarizeDistribution 确定性精确', () => {
@@ -58,4 +62,23 @@ describe('@gt6tg/bench 确定性生成器、统计工具与冒烟校验', () => 
     expect(ceEntry.parity?.ok).toBe(true);
     expect(ceEntry.parity?.outputKeys).toBe(1000);
   }, 30_000);
+
+  it('Browser Worker runner 辅助函数与 results/latest.json schema 一致', () => {
+    const bin = resolveBrowserBinary();
+    expect(bin === null || typeof bin === 'string').toBe(true);
+
+    const pending = pendingBrowserWorkerRecord();
+    expect(pending.status).toBe('pending');
+    expect(pending.reason).toBe('skipped-via-cli-flag');
+
+    const latestPath = join(findRepoRoot(), 'packages/bench/results/latest.json');
+    const report = JSON.parse(readFileSync(latestPath, 'utf8')) as BenchmarkReport;
+    expect(report.entries.length).toBeGreaterThanOrEqual(16);
+    expect(report.browserWorker.status).toBe('ok');
+    expect(report.browserWorker.transferableVerified).toBe(true);
+    expect(report.browserWorker.consoleErrors).toBe(0);
+    expect(report.browserWorker.allOutputsIdentical).toBe(true);
+    expect(report.browserWorker.engines?.map((e) => e.engine)).toEqual(['pattern', 'stream', 'forward']);
+    expect(report.browserWorker.engines?.every((e) => e.outputHash === 'db41064a4b4c34dd' && e.parityOk)).toBe(true);
+  });
 });

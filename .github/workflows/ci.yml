@@ -43,11 +43,12 @@ jobs:
         working-directory: packages/legacy
         run: npm run golden
 
-      - name: 类型检查（core / runtime / node / web）
+      - name: 类型检查（core / runtime / node / bench / web）
         run: |
           npm --prefix packages/core run typecheck
           npm --prefix packages/runtime run typecheck
           npm --prefix packages/node run typecheck
+          npm --prefix packages/bench run typecheck
           npm --prefix packages/web run typecheck
 
       - name: lint（oxlint）
@@ -55,6 +56,7 @@ jobs:
           npm --prefix packages/core run lint
           npm --prefix packages/runtime run lint
           npm --prefix packages/node run lint
+          npm --prefix packages/bench run lint
           npm --prefix packages/web run lint
 
       - name: 格式检查（oxfmt --check）
@@ -62,12 +64,15 @@ jobs:
           npm --prefix packages/core run format:check
           npm --prefix packages/runtime run format:check
           npm --prefix packages/node run format:check
+          npm --prefix packages/bench run format:check
           npm --prefix packages/web run format:check
 
-      - name: core / runtime 单测
+      - name: core / runtime / bench / web 单测
         run: |
           npm --prefix packages/core test
           npm --prefix packages/runtime test
+          npm --prefix packages/bench test
+          npm --prefix packages/web test
 
       - name: node worker 构建
         working-directory: packages/node

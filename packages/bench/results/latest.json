@@ -1028,7 +1028,56 @@
     }
   ],
   "browserWorker": {
-    "status": "pending",
-    "reason": "awaiting-phase4-static-repl-and-phase5-playwright-runner"
+    "status": "ok",
+    "browser": "Chrome/159.0.8154.113",
+    "staticBootAndSampleMs": 147.76,
+    "consoleErrors": 0,
+    "transferableVerified": true,
+    "transferableUploadAndLoadMs": 140.2,
+    "sourceKeys": 125676,
+    "engines": [
+      {
+        "engine": "pattern",
+        "resolvedEngine": "pattern",
+        "compileMs": 22.3,
+        "generateMs": 552.3,
+        "totalMs": 574.7,
+        "outputKeys": 125676,
+        "unknownKeys": 774,
+        "conflictKeys": 724,
+        "outputHash": "db41064a4b4c34dd",
+        "parityOk": true
+      },
+      {
+        "engine": "stream",
+        "resolvedEngine": "stream",
+        "compileMs": 0,
+        "generateMs": 302.4,
+        "totalMs": 302.5,
+        "outputKeys": 125676,
+        "unknownKeys": 774,
+        "conflictKeys": 724,
+        "outputHash": "db41064a4b4c34dd",
+        "parityOk": true
+      },
+      {
+        "engine": "forward",
+        "resolvedEngine": "forward",
+        "compileMs": 0,
+        "generateMs": 372.5,
+        "totalMs": 372.7,
+        "outputKeys": 125676,
+        "unknownKeys": 774,
+        "conflictKeys": 724,
+        "outputHash": "db41064a4b4c34dd",
+        "parityOk": true
+      }
+    ],
+    "allOutputsIdentical": true,
+    "mainThreadLongTasks": {
+      "count": 0,
+      "maxDurationMs": 0,
+      "totalBlockingMs": 0
+    }
   }
 }

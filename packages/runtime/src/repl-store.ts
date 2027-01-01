@@ -15,6 +15,7 @@ import {
   generateGt6Lang,
   isChineseLocale,
   normalizeLocaleCode,
+  normalizeToEraProfileWithTrace,
   parseKnowledgeBase,
   parseLegacyLang,
   parseProjectJsonc,
@@ -750,9 +751,12 @@ export class ReplDatasetStore {
         const toValue = toRes.output.get(key) ?? fromValue;
         const rawKey = key.startsWith('S:') ? key.slice(2) : key;
         const bypassedBook = rawKey.startsWith('written.book.');
-        const trace =
-          eras && !bypassedBook ? applyEraProfileWithTrace(toValue, params.fromEra, eras, locale) : undefined;
-        const protectedExcludes = [...new Set(trace?.appliedRules.flatMap((r) => r.protectedExcludes) ?? [])];
+        const fromTrace =
+          eras && !bypassedBook ? normalizeToEraProfileWithTrace(toValue, params.fromEra, eras, locale) : undefined;
+        const toTrace =
+          eras && !bypassedBook ? normalizeToEraProfileWithTrace(fromValue, params.toEra, eras, locale) : undefined;
+        const combinedRules = [...(fromTrace?.appliedRules ?? []), ...(toTrace?.appliedRules ?? [])];
+        const protectedExcludes = [...new Set(combinedRules.flatMap((r) => r.protectedExcludes))];
         if (protectedExcludes.length > 0) protectedCount++;
 
         if (fromValue === toValue && protectedExcludes.length === 0) continue;
@@ -771,7 +775,7 @@ export class ReplDatasetStore {
           en,
           fromValue,
           toValue,
-          appliedRuleIds: [...new Set(trace?.appliedRules.map((r) => r.ruleId) ?? [])],
+          appliedRuleIds: [...new Set(combinedRules.map((r) => r.ruleId))],
           protectedExcludes,
           bypassedBook,
           sourceLayer: this.gt6EnDoc.map.has(key) ? 'core' : 'addon-or-overlay',
