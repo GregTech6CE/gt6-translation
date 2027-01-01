@@ -1,7 +1,7 @@
 import { DirectClient, type CoreMessage, type CoreRequest, type CoreTransport } from '@gt6tg/runtime';
 
-/** 主线程侧：把浏览器 Worker 的 postMessage 包装成 CoreTransport。 */
-class BrowserWorkerTransport implements CoreTransport {
+/** Main-thread side: adapts Dedicated Web Worker postMessage (with Transferables) to CoreTransport. */
+export class BrowserWorkerTransport implements CoreTransport {
   private readonly listeners = new Set<(message: CoreMessage) => void>();
   private closed = false;
 
@@ -11,9 +11,13 @@ class BrowserWorkerTransport implements CoreTransport {
     });
   }
 
-  send(request: CoreRequest): void {
+  send(request: CoreRequest, transfer?: Transferable[]): void {
     if (this.closed) return;
-    this.worker.postMessage(request);
+    if (transfer && transfer.length > 0) {
+      this.worker.postMessage(request, transfer);
+    } else {
+      this.worker.postMessage(request);
+    }
   }
 
   onMessage(listener: (message: CoreMessage) => void): () => void {

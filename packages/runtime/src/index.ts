@@ -8,5 +8,6 @@ export * from './host.ts';
 export * from './job.ts';
 export * from './paths.ts';
 export * from './protocol.ts';
+export * from './repl-store.ts';
 export * from './run-summary.ts';
 export * from './transport.ts';

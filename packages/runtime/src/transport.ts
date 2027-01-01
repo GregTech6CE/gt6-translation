@@ -75,7 +75,11 @@ export class DirectClient implements CoreClient {
     this.unsubscribe = transport.onMessage((message) => this.receive(message));
   }
 
-  request<M extends CoreMethodName>(method: M, params: CoreParams<M>): Promise<CoreResult<M>> {
+  request<M extends CoreMethodName>(
+    method: M,
+    params: CoreParams<M>,
+    transfer?: Transferable[],
+  ): Promise<CoreResult<M>> {
     if (this.closed) {
       return Promise.reject(new CoreClientError('client-closed', '传输已关闭'));
     }
@@ -85,7 +89,7 @@ export class DirectClient implements CoreClient {
         resolve: resolve as (value: unknown) => void,
         reject,
       });
-      this.transport.send({ id, method, params });
+      this.transport.send({ id, method, params }, transfer);
     });
   }
 

@@ -18,7 +18,8 @@ import { CompileCache, compileIdForConfig } from './compile-cache';
 import type { HashProvider } from './hash';
 import { hashOutput } from './hash';
 import { emitRuntimeHook, type RuntimeHooks } from './hooks';
-import { JobRunner, type JobProgress, type JobScope } from './job';
+import { JobCancelledError, JobRunner, type JobCancelSignal, type JobProgress, type JobScope } from './job';
+import { ReplDatasetStore } from './repl-store';
 import type { RunResult } from './run-summary';
 
 export interface EngineHostOptions {
@@ -45,6 +46,7 @@ export interface RunOptions {
   includeCandidates?: boolean;
   chunkSize?: number;
   jobId?: string;
+  signal?: JobCancelSignal;
   onProgress?: (progress: JobProgress) => void;
 }
 
@@ -87,6 +89,7 @@ export class EngineHost {
   private readonly hooks: RuntimeHooks | undefined;
   private readonly memory: (() => MemorySnapshot) | undefined;
   private jobCounter = 0;
+  readonly repl: ReplDatasetStore;
 
   constructor(options: EngineHostOptions) {
     this.hash = options.hash;
@@ -95,6 +98,7 @@ export class EngineHost {
     this.nextJobId = options.nextJobId ?? (() => `job-${++this.jobCounter}`);
     this.hooks = options.hooks;
     this.memory = options.memory;
+    this.repl = new ReplDatasetStore(this.clock, this.hash);
   }
 
   compile(configText: string): CompileResult {
@@ -192,6 +196,7 @@ export class EngineHost {
         scope: options.scope,
         includeCandidates: options.includeCandidates,
         chunkSize: options.chunkSize,
+        signal: options.signal,
         hash: this.hash,
         clock: this.clock,
         onProgress: (progress) => {
@@ -202,10 +207,14 @@ export class EngineHost {
       emitRuntimeHook(this.hooks, 'job:finished', { jobId, summary: result.summary });
       return result;
     } catch (error) {
-      emitRuntimeHook(this.hooks, 'job:failed', {
-        jobId,
-        message: error instanceof Error ? error.message : String(error),
-      });
+      if (error instanceof JobCancelledError) {
+        emitRuntimeHook(this.hooks, 'job:cancelled', { jobId });
+      } else {
+        emitRuntimeHook(this.hooks, 'job:failed', {
+          jobId,
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
       throw error;
     }
   }
