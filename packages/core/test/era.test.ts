@@ -41,12 +41,16 @@ describe('Mojang 多时期译名档位 (#52)', () => {
     expect(applyEraProfile('绿色黏液瓶', 'mc-1.7.10', eras)).toBe('绿色粘液瓶');
     expect(applyEraProfile('黏性树脂', 'mc-1.7.10', eras)).toBe('粘性树脂');
     expect(applyEraProfile('红色陶瓦', 'mc-1.7.10', eras)).toBe('红色硬化粘土');
+    expect(applyEraProfile('土径', 'mc-1.7.10', eras)).toBe('草径');
+    expect(applyEraProfile('土径', 'mc-1.12.2', eras)).toBe('草径');
+    expect(applyEraProfile('土径', 'mc-1.20.1+', eras)).toBe('土径');
   });
 
   it('mc-1.7.10 保护下界合金/下界之星/下界石英不被误改', () => {
     expect(applyEraProfile('下界合金锭', 'mc-1.7.10', eras)).toBe('下界合金锭');
     expect(applyEraProfile('下界之星板', 'mc-1.7.10', eras)).toBe('下界之星板');
     expect(applyEraProfile('下界石英粉', 'mc-1.7.10', eras)).toBe('下界石英粉');
+    expect(applyEraProfile('雄性下界大黄蜂', 'mc-1.7.10', eras)).toBe('雄性下界大黄蜂');
     expect(applyEraProfile('下界下界石英矿石', 'mc-1.7.10', eras)).toBe('地狱下界石英矿石');
   });
 

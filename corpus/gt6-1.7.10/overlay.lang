@@ -225,7 +225,7 @@ languagefile {
     S:gt.drink.medicine.heal=回复至多20心
     S:gt.drink.medicine.laxative=消耗10饥饿/饱和
     S:gt.drink.melonjuice=Yoshis 最爱的果汁
-    S:gt.drink.mercury=液态金属
+    S:gt.drink.mercury=长生不老药
     S:gt.drink.milk=获得了不明的白色液体哦～
     S:gt.drink.mineralsoda=让你维持健康的最好饮品
     S:gt.drink.nutella=For Germans: It is 'die' Nutella, not 'der' nor 'das'
@@ -383,7 +383,7 @@ languagefile {
     S:gt.grass.tooltip=不会传播、被吃、改变颜色, 也不需要光照
     S:gt.grass.tooltip.spray=颜料喷漆也可以染色草方块!
     S:gt.integrated_circuit=集成电路
-    S:gt.integrated_circuit.configuration=当前配方:
+    S:gt.integrated_circuit.configuration=当前配方: 
     S:gt.lang.accepts.redstoneflux.lossless=可以无损地接收红石通量(RF)
     S:gt.lang.accepts.redstoneflux.lossy=可以有损耗地接收红石通量(RF)，损耗:
     S:gt.lang.admin.only.creation=管理员可以加入它 (或者使用MineTweaker增加一个合成表)
@@ -441,12 +441,12 @@ languagefile {
     S:gt.lang.face.right=右侧面
     S:gt.lang.face.sides=侧面
     S:gt.lang.face.top=顶面
-    S:gt.lang.fishing.enchants=钓鱼:
+    S:gt.lang.fishing.enchants=钓鱼: 
     S:gt.lang.flammable=易燃!
     S:gt.lang.flammable.explosive=易燃易爆!
     S:gt.lang.fluid.input=液体输入
     S:gt.lang.fluid.output=液体输出
-    S:gt.lang.furnacefuel=燃料热值:
+    S:gt.lang.furnacefuel=燃料热值: 
     S:gt.lang.gravity=此方块受重力影响
     S:gt.lang.has.shapeless=无序合成配方的数量为:
     S:gt.lang.hazard.contact=当它在运作的时候接触会受伤!
@@ -489,7 +489,7 @@ languagefile {
     S:gt.lang.prospecting.traces=发现
     S:gt.lang.railspeed=车速限制:
     S:gt.lang.range=范围
-    S:gt.lang.ranged.enchants=可用远程武器附魔:
+    S:gt.lang.ranged.enchants=可用远程武器附魔: 
     S:gt.lang.recipe=配方
     S:gt.lang.recipes=配方
     S:gt.lang.recipes.anvil.usage=将原料放置在顶部并用锤子敲打顶部或侧面
@@ -531,7 +531,7 @@ languagefile {
     S:gt.lang.spawnproof.sp.bug=虽然怪物不能生成在这个方块上，但那是意料之外的事情。
     S:gt.lang.structure=结构
     S:gt.lang.thaumcraft.warp=这种材料制成的工具会对持有者产生扭曲
-    S:gt.lang.thermal.mass=热质量:
+    S:gt.lang.thermal.mass=热质量: 
     S:gt.lang.time.day=天
     S:gt.lang.time.days=天
     S:gt.lang.time.hour=小时
@@ -586,7 +586,7 @@ languagefile {
     S:gt.lang.tool.name.thermometer=温度计
     S:gt.lang.tool.name.whacker=除草机
     S:gt.lang.tool.name.wrench=扳手
-    S:gt.lang.tool.possible.enchants=可用的附魔:
+    S:gt.lang.tool.possible.enchants=可用的附魔: 
     S:gt.lang.tool.to.harvest=采集工具
     S:gt.lang.tool.tooltip.axe=超能GT斧
     S:gt.lang.tool.tooltip.chisel=凿刻可被凿刻的方块
@@ -650,9 +650,9 @@ languagefile {
     S:gt.lang.use.x.to.toggle.facing.post=设置朝向
     S:gt.lang.use.x.to.toggle.facing.pre=使用
     S:gt.lang.use.x.to.toggle.facing2.post= 设置次要面
-    S:gt.lang.use.x.to.toggle.facing2.pre=使用
+    S:gt.lang.use.x.to.toggle.facing2.pre=使用 
     S:gt.lang.walkspeed=这个方块会改变行走速度
-    S:gt.lang.weapon.enchants=可用武器附魔:
+    S:gt.lang.weapon.enchants=可用武器附魔: 
     S:gt.lang.wire.stats.amperage=电流(A):
     S:gt.lang.wire.stats.loss=损耗:
     S:gt.lang.wire.stats.lossless=无损地传输能量
@@ -860,8 +860,8 @@ languagefile {
     S:gt.multiitem.books.1000.tooltip=别看它那么厚, 在你写点什么之前照样是空白的
     S:gt.multiitem.books.32000.tooltip=封面有一个青铜GT徽章
     S:gt.multiitem.books.32001.tooltip=封面有一个青铜GT徽章
-    S:gt.multiitem.books.32002.tooltip=包含了材料的数据
-    S:gt.multiitem.books.32003.tooltip=包含了材料的数据
+    S:gt.multiitem.books.32002.tooltip=关于某种材料的书
+    S:gt.multiitem.books.32003.tooltip=关于某种材料的书
     S:gt.multiitem.books.32004.tooltip=封面有一个辐射符号
     S:gt.multiitem.books.32005.tooltip=封面有一个辐射符号
     S:gt.multiitem.books.32700.tooltip=要素和物品都在这里
@@ -896,7 +896,7 @@ languagefile {
     S:gt.multiitem.bottles.1800.tooltip=甜甜的?
     S:gt.multiitem.bottles.1801.tooltip=米酒
     S:gt.multiitem.bottles.1900.tooltip=甜甜的, 我喜欢~
-    S:gt.multiitem.bottles.1901.tooltip=对于德国人来说: 这是 'die' 花生酱, 而不是 'der' 或者 'das'
+    S:gt.multiitem.bottles.1901.tooltip=对于德国人来说: 这是 'die' 巧克力榛子酱 (Nutella), 而不是 'der' 或者 'das'
     S:gt.multiitem.bottles.2.tooltip=普通的碳酸饮料
     S:gt.multiitem.bottles.200.tooltip=加点糖就不会那么酸了
     S:gt.multiitem.bottles.2000.tooltip=嘿嘿嘿, 草莓汁~♂
@@ -2528,7 +2528,7 @@ languagefile {
     S:gt.tooltip.sensor.heavyweightometer=测量库存的质量(单位: 吨)
     S:gt.tooltip.sensor.itemometer=测量精确数量的物品
     S:gt.tooltip.sensor.kilobucketometer=测量液体(单位: 千桶)
-    S:gt.tooltip.sensor.kilogibblometer=测量压力（单位：kGibbl）
+    S:gt.tooltip.sensor.kilogibblometer=测量压力(单位: kGibbl)
     S:gt.tooltip.sensor.laserometer=测量通过光纤的功率(单位: LU)
     S:gt.tooltip.sensor.lightweightometer=测量库存的质量(单位: 克)
     S:gt.tooltip.sensor.luminometer=测量光线强度 (0 - 15)
@@ -3063,7 +3063,7 @@ languagefile {
     S:written.book.Manual_Enchantments.page.6=List¶===================¶What follows is a List of the Enchantments that I know of and their Effects.
     S:written.book.Manual_Enchantments.page.7=Sharpness¶===================¶Levels 1 to 5+¶Deals 0.625 Hearts of Extra Damage per Level and works on pretty much everything!
     S:written.book.Manual_Enchantments.page.8=Wrecking¶===================¶Levels 1 to 5+¶IDeals 0.75 Hearts of Extra Damage per Level and works on pretty much everything! Can normally only be applied to Railcraft Crowbars.
-    S:written.book.Manual_Extenders.page.0=This Manual covers Extenders as well as Filters. It will explain the usage of those Devices in Detail, so that you can use them easily.
+    S:written.book.Manual_Extenders.page.0=This Manual covers Extenders as well as Filters. It will explain the usage of those Devices in Detail, so that you can use them easily. 
     S:written.book.Manual_Extenders.page.1=First a Declaration of Faces any Filter and Extender have. The Main Facing is the Facing you can set using the Wrench and which has 4 Dots around the center Pipe.
     S:written.book.Manual_Extenders.page.10=So if you put a Hopper below an Extender, the Hopper will pull Items from whichever TileEntity the Extender is connected to. And if you put the Hopper above the Extender, it will push into the TileEntity the Extender is attached to.
     S:written.book.Manual_Extenders.page.11=Extenders are basically a both-way Detour Sign for anything that tries to interact with them in some way shape or form, as if the TileEntity you attached them to is now two Blocks in Size instead of one.
