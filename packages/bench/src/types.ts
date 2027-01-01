@@ -90,14 +90,30 @@ export interface BenchmarkEntry {
   details?: Record<string, string | number | boolean>;
 }
 
+export interface BrowserWorkerEngineRun {
+  engine: string;
+  resolvedEngine: string;
+  compileMs: number;
+  generateMs: number;
+  totalMs: number;
+  outputKeys: number;
+  unknownKeys: number;
+  conflictKeys: number;
+  outputHash: string;
+  parityOk: boolean;
+}
+
 export interface BrowserWorkerBenchRecord {
   status: 'ok' | 'pending' | 'skipped';
   reason?: string;
   browser?: string;
-  transferableUploadMs?: number;
-  compileMs?: number;
-  generateMs?: number;
-  diffMs?: number;
+  staticBootAndSampleMs?: number;
+  consoleErrors?: number;
+  transferableVerified?: boolean;
+  transferableUploadAndLoadMs?: number;
+  sourceKeys?: number;
+  engines?: BrowserWorkerEngineRun[];
+  allOutputsIdentical?: boolean;
   mainThreadLongTasks?: {
     count: number;
     maxDurationMs: number;

@@ -39,11 +39,11 @@
 | **`pattern` (`node-worker`)** | 1,187.67 | **986.97** | 1,010.35 | 1,012.43 | 27.85 | 566.0 MB | 1,372.4 MB | ✅ `db41064a4b4c34dd` |
 | `pattern` (`node-main`) | 1,359.38 | 1,261.98 | 1,269.52 | 1,270.19 | 15.35 | **287.9 MB** | **742.3 MB** | ✅ `db41064a4b4c34dd` |
 | `cpp-legacy` (`Release GT6TG.exe`) | 1,403.19 | 1,421.63 | 1,435.15 | 1,436.35 | 13.01 | — | — | ✅ `db41064a4b4c34dd` |
-| Browser Dedicated Worker | — | 待 Phase 5 | — | — | — | — | — | 预留于 `browserWorker` |
+| **Browser Dedicated Worker (`stream` / `forward` / `pattern`)** | 302.5 / 372.7 / 574.7（热加载内存态） | 见 §2.4 | — | — | — | — | — | ✅ `db41064a4b4c34dd` |
 
 > 说明：
 > - `cpp-legacy` 实测二进制为 `packages/legacy/build-rush/Release/GT6TG.exe`，以 `-c / -s / -t -e qt` 输出至操作系统临时目录（不修改 `packages/legacy/workplace/`），计时为含进程启动、YAML 解析、全量笛卡尔积生成与写盘的端到端墙钟时间。无原生二进制环境（如 Linux CI）自动输出 `status: "skipped", reason: "no-native-binary"`。
-> - `node-worker` 实测 `@gt6tg/runtime` `JobRunner` 跨线程调度（含编译缓存命中、`workerGenerateMs = 905.61 ms`、`workerOverheadMs = 84.86 ms`，V8 GC 观测 146 次 / 总暂停 `1,050.75 ms` / 单次最大 `82.53 ms`）。在 Phase 4 将 `setTimeout(0)` 替换为 `MessageChannel` 后将进一步压低分块让渡开销。
+> - `node-worker` 实测 `@gt6tg/runtime` `JobRunner` 跨线程调度（含编译缓存命中、`workerGenerateMs = 905.61 ms`、`workerOverheadMs = 84.86 ms`，V8 GC 观测 146 次 / 总暂停 `1,050.75 ms` / 单次最大 `82.53 ms`）；`packages/runtime/src/job.ts` 现已将分块让渡升级为 `MessageChannel` 协作式调度并支持 `job.cancel`。
 > - `node-main` `pattern` 的 `parse + compile + match + dedupe + apply + write` 含完整 `parseLegacyLang` 与 `writeLegacyLang`（共 `113.87 ms`），因此端到端 p50 高于不写盘且复用编译缓存的 `node-worker`。
 
 ### 2.2 真实语料分阶段耗时中位数（Warm Median，单位 ms）
@@ -72,6 +72,37 @@
 2. **热路径零死分配优化实效**：基准套件直接定位到 `matcher.ts` 原先在无 `trace` 时仍无条件构造 `patternLabel` 与 trace 对象的问题；加守卫后 `pattern` 在 `real`、`scale4`、`explode` 上均提速 **2.4–2.8×**（`real` 从 3,054.65 ms 降至 1,261.98 ms，`explode` 从 2,966.36 ms 降至 1,083.82 ms）。
 3. **高扇出场景（`explode`）验证内存解耦**：当笛卡尔积膨胀到 400 万对时，`forward` 耗时暴涨至 5,187.59 ms、堆占用飙升至 **5.27 GB**；`pattern` 时间与 `real` 持平（1,083.82 ms，完全不随 $P$ 增长）且比 `stream`（1,416.07 ms）快 24%。
 4. **选型策略**：日常与高扇出/单条 trace 场景默认 `pattern`（经 `engine: 'auto'` 保障 `MAX_PATTERNS_PER_GROUP` 与 `maxSearchSteps` 触发时自动安全降级 `stream`）；超大输入且中等扇出批量构建（`scale4`）可显式选用 `stream`。
+
+### 2.4 Browser Dedicated Worker 实测与静态产物规模
+
+复现命令（零外部浏览器库依赖，基于 Node 24 原生 `WebSocket` + 本地 Headless Chrome CDP 直连生产静态构建 `packages/web/dist/`）：
+
+```bash
+npm --prefix packages/web run build
+npm --prefix packages/bench run bench -- --browser-only --out=results/latest.json
+```
+
+#### Chrome 159 Dedicated Worker 实测（`Chrome/159.0.8154.113`，真实 7.53 MB / 125,676 键语料）
+
+| 指标 / 引擎 | 实测值 | 说明 / 校验 |
+| --- | ---: | --- |
+| 纯静态首屏加载 + Worker 就绪 + 内置样本渲染 | **147.76 ms** | `consoleErrors = 0` |
+| `Transferable` `ArrayBuffer` 零拷贝传输 + Worker 解码解析 | **140.20 ms** | 7.53 MB `en.lang` + `fallback.lang` + `project.jsonc`，传输后 `byteLength === 0`（`transferableVerified = true`） |
+| **`stream`**（Dedicated Worker 内存态） | **302.50 ms** | `generateMs = 302.4` / `outputKeys = 125,676` / `unknown = 774` / `conflict = 724` / ✅ `db41064a4b4c34dd` |
+| **`forward`**（Dedicated Worker 内存态） | **372.70 ms** | `generateMs = 372.5` / `outputKeys = 125,676` / `unknown = 774` / `conflict = 724` / ✅ `db41064a4b4c34dd` |
+| **`pattern`**（Dedicated Worker 内存态） | **574.70 ms** | `compileMs = 22.3` + `generateMs = 552.3` / `outputKeys = 125,676` / `unknown = 774` / `conflict = 724` / ✅ `db41064a4b4c34dd` |
+| 主线程 `longtask` 阻塞统计 | **0 次 / 0 ms** | `maxDurationMs = 0`、`totalBlockingMs = 0`（全链路 3 引擎对比期间主线程零长任务） |
+
+> 口径说明：`repl.legacyCompare` 在 Worker 内直接复用 `transferableUploadAndLoadMs`（140.20 ms）已解析的 `sourceDoc` / `fallbackDoc`，不包含 `parseLegacyLang` 与磁盘写回开销，且受益于 Chrome 159 新版 V8 引擎；即便计入一次性传输解码解析（`140.20 ms`），`stream` 端到端全量生成仍仅 ~443 ms，且全过程保持主线程 0 `longtask`。
+
+#### `packages/web/dist/` 生产静态产物规模（零 `naive-ui` / 零 `node:*`）
+
+| 产物文件 | 原始体积 | Gzip 体积 | 说明 |
+| --- | ---: | ---: | --- |
+| `dist/index.html` | 0.42 kB | 0.29 kB | 静态入口 |
+| `dist/assets/index-*.js` | **294.25 kB** | **92.28 kB** | 纯语义化 Vue 3 UI + i18n + 轻量内置样本（零 `naive-ui` 运行时依赖） |
+| `dist/assets/index-*.css` | **11.45 kB** | **2.78 kB** | 自定义语义化样式表 |
+| `dist/assets/main-*.js` | **224.86 kB** | — | Dedicated Worker 独立包（含 `@gt6tg/core` + `@gt6tg/runtime`，零 `node:*` 引用） |
 
 ---
 
@@ -102,4 +133,4 @@
 
 1. **单进程多场景 RSS 累积**：默认全套命令在单一 Node 进程内顺序执行全部 5 个场景，因此在 `explode:forward`（堆峰值 5.27 GB）之后运行的 `gt6-kb` 与 `gt6ce-template` 的进程级 `rss` 仍保留操作系统高水位，不代表其自身活堆占用；如需精确测量单场景独立 RSS，可通过 `--scenarios=gt6-kb` 或 `--scenarios=gt6ce-template` 单独运行。
 2. **V8 GC 观测窗口**：`PerformanceObserver({ entryTypes: ['gc'] })` 在异步事件循环调度（如 `node-worker`）下可完整捕获所有 GC 暂停条目；纯同步循环未让渡事件循环时可能尚未刷新队列，后续可按场景拆分子进程进一步隔离。
-3. **Browser Dedicated Worker 数据**：`packages/bench/results/latest.json` 已固定 `browserWorker` schema，待 Phase 4 完成静态可解释 REPL 与零拷贝 Worker 通道后，在 Phase 5 经 Playwright Headless 补齐实测数据并同步更新本表。
+3. **Browser Dedicated Worker 数据**：`packages/bench/src/runners/browser.ts` 基于 Node 24 原生 `WebSocket` 与本地 Headless Chrome/Chromium/Edge CDP 直连 `packages/web/dist/` 生产构建，零外部浏览器依赖；未检测到本地浏览器时返回 `{ status: "skipped", reason: "no-browser-binary" }`，本地可通过 `--browser-only` 单独刷新 `packages/bench/results/latest.json` 中的 `browserWorker` 字段。

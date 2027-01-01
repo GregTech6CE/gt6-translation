@@ -1,26 +1,7 @@
 <script setup lang="ts">
   import type { TraceStage } from '@gt6tg/core';
   import type { ReplEntryRow, ReplExplainEntryResult, ReplQueryEntriesResult } from '@gt6tg/runtime';
-  import {
-    NAlert,
-    NCard,
-    NCheckbox,
-    NCollapse,
-    NCollapseItem,
-    NDataTable,
-    NDescriptions,
-    NDescriptionsItem,
-    NEmpty,
-    NInput,
-    NPagination,
-    NRadioButton,
-    NRadioGroup,
-    NSpace,
-    NStatistic,
-    NTag,
-    type DataTableColumns,
-  } from 'naive-ui';
-  import { computed, h, ref, watch } from 'vue';
+  import { computed, ref, watch } from 'vue';
   import { resolveLocaleParams, useRepl } from '../composables/useRepl';
   import { useI18n } from '../i18n';
   import NameExprTree from './NameExprTree.vue';
@@ -42,6 +23,8 @@
 
   let searchTimer: number | undefined;
 
+  const totalPages = computed(() => Math.max(1, Math.ceil((queryResult.value?.total ?? 0) / pageSize)));
+
   async function refreshList(): Promise<void> {
     if (state.status !== 'ready') return;
     loadingList.value = true;
@@ -52,7 +35,7 @@
         locale: loc.locale,
         region: loc.region,
         era: state.era,
-        enabledAddons: state.enabledAddons,
+        enabledAddons: [...state.enabledAddons],
         entryKind: entryKind.value,
         onlyEraChanged: onlyEraChanged.value,
         search: search.value.trim() || undefined,
@@ -85,7 +68,7 @@
         locale: loc.locale,
         region: loc.region,
         era: state.era,
-        enabledAddons: state.enabledAddons,
+        enabledAddons: [...state.enabledAddons],
         compareLocales: ['en_us', 'zh_cn', 'ja_jp', 'zh_tw'],
         includeLegacyPatternTrace: state.target === 'gt6-legacy',
       });
@@ -107,89 +90,22 @@
     ],
     () => {
       page.value = 1;
-      void refreshList();
+      void refreshList().catch(() => undefined);
     },
     { immediate: true },
   );
 
   watch(page, () => {
-    void refreshList();
+    void refreshList().catch(() => undefined);
   });
 
   watch(search, () => {
     window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(() => {
       page.value = 1;
-      void refreshList();
+      void refreshList().catch(() => undefined);
     }, 180);
   });
-
-  const columns = computed<DataTableColumns<ReplEntryRow>>(() => [
-    {
-      title: messages.value.explorer.colKey,
-      key: 'key',
-      width: 240,
-      ellipsis: { tooltip: true },
-      render: (row) => h('span', { class: 'mono' }, row.key),
-    },
-    {
-      title: messages.value.explorer.colEn,
-      key: 'en',
-      width: 170,
-      ellipsis: { tooltip: true },
-    },
-    {
-      title: messages.value.explorer.colOutput,
-      key: 'value',
-      width: 170,
-      ellipsis: { tooltip: true },
-      render: (row) => h('strong', row.value),
-    },
-    {
-      title: messages.value.explorer.colKind,
-      key: 'entryKind',
-      width: 90,
-      render: (row) =>
-        h(
-          NTag,
-          { size: 'tiny', type: row.entryKind === 'batch' ? 'info' : 'default' },
-          {
-            default: () =>
-              row.entryKind === 'batch' ? messages.value.explorer.badgeBatch : messages.value.explorer.badgeMisc,
-          },
-        ),
-    },
-    {
-      title: messages.value.explorer.colLayer,
-      key: 'layer',
-      width: 145,
-      render: (row) => {
-        const tags = [h(NTag, { size: 'tiny', bordered: false }, { default: () => row.layer })];
-        if (row.eraChanged) {
-          tags.push(
-            h(
-              NTag,
-              { size: 'tiny', type: 'warning', style: 'margin-left: 4px' },
-              { default: () => messages.value.explorer.badgeEraChanged },
-            ),
-          );
-        }
-        if (row.hasAlias) {
-          tags.push(
-            h(
-              NTag,
-              { size: 'tiny', type: 'success', style: 'margin-left: 4px' },
-              { default: () => messages.value.explorer.badgeAlias },
-            ),
-          );
-        }
-        if (row.addonId) {
-          tags.push(h(NTag, { size: 'tiny', type: 'info', style: 'margin-left: 4px' }, { default: () => row.addonId }));
-        }
-        return h('div', tags);
-      },
-    },
-  ]);
 
   const gt6PassSteps = [
     { id: 'direct-kb', label: 'Pass 1 · Direct KB / Entities' },
@@ -200,21 +116,11 @@
     { id: 'addon', label: 'Pass 5 · Third-Party Addon Layer' },
   ] as const;
 
-  function stageType(stage: TraceStage): 'default' | 'success' | 'warning' | 'error' | 'info' {
-    if (stage === 'reject') return 'error';
-    if (stage === 'lex' || stage === 'reduce' || stage === 'emit') return 'success';
-    if (stage === 'select' || stage === 'fallback') return 'warning';
-    return 'info';
-  }
-
-  function rowProps(row: ReplEntryRow) {
-    return {
-      class: 'clickable-row',
-      style: row.key === selectedKey.value ? 'background: #eff6ff;' : undefined,
-      onClick: () => {
-        void inspectRow(row);
-      },
-    };
+  function stageBadgeClass(stage: TraceStage): string {
+    if (stage === 'reject') return 'badge badge-error';
+    if (stage === 'lex' || stage === 'reduce' || stage === 'emit') return 'badge badge-success';
+    if (stage === 'select' || stage === 'fallback') return 'badge badge-warning';
+    return 'badge badge-info';
   }
 </script>
 
@@ -223,34 +129,47 @@
     <!-- Worker-computed summary cards -->
     <div v-if="queryResult" class="stat-grid section">
       <div class="stat-card">
-        <n-statistic :label="messages.explorer.statTotal" :value="queryResult.totalUnfiltered" />
+        <div class="stat-label">{{ messages.explorer.statTotal }}</div>
+        <div class="stat-value">{{ queryResult.totalUnfiltered }}</div>
       </div>
       <div class="stat-card">
-        <n-statistic :label="messages.explorer.statBatch" :value="queryResult.batchCount" />
+        <div class="stat-label">{{ messages.explorer.statBatch }}</div>
+        <div class="stat-value">{{ queryResult.batchCount }}</div>
       </div>
       <div class="stat-card">
-        <n-statistic :label="messages.explorer.statMisc" :value="queryResult.miscCount" />
+        <div class="stat-label">{{ messages.explorer.statMisc }}</div>
+        <div class="stat-value">{{ queryResult.miscCount }}</div>
       </div>
       <div class="stat-card">
-        <n-statistic :label="messages.explorer.statEraChanged" :value="queryResult.eraChangedCount" />
+        <div class="stat-label">{{ messages.explorer.statEraChanged }}</div>
+        <div class="stat-value">{{ queryResult.eraChangedCount }}</div>
       </div>
     </div>
 
     <!-- Filter toolbar -->
     <div class="toolbar">
-      <n-input
-        v-model:value="search"
-        size="small"
-        clearable
+      <input
+        v-model="search"
+        type="search"
+        class="text-input"
         style="width: 300px"
         :placeholder="messages.explorer.searchPlaceholder"
       />
-      <n-radio-group v-model:value="entryKind" size="small">
-        <n-radio-button value="all">{{ messages.explorer.kindAll }}</n-radio-button>
-        <n-radio-button value="batch">{{ messages.explorer.kindBatch }}</n-radio-button>
-        <n-radio-button value="misc">{{ messages.explorer.kindMisc }}</n-radio-button>
-      </n-radio-group>
-      <n-checkbox v-model:checked="onlyEraChanged">{{ messages.explorer.eraChangedOnly }}</n-checkbox>
+      <div class="seg-group" role="group" :aria-label="messages.explorer.entryKindLabel">
+        <button type="button" class="seg-btn" :aria-pressed="entryKind === 'all'" @click="entryKind = 'all'">
+          {{ messages.explorer.kindAll }}
+        </button>
+        <button type="button" class="seg-btn" :aria-pressed="entryKind === 'batch'" @click="entryKind = 'batch'">
+          {{ messages.explorer.kindBatch }}
+        </button>
+        <button type="button" class="seg-btn" :aria-pressed="entryKind === 'misc'" @click="entryKind = 'misc'">
+          {{ messages.explorer.kindMisc }}
+        </button>
+      </div>
+      <label class="check-pill">
+        <input v-model="onlyEraChanged" type="checkbox" />
+        <span>{{ messages.explorer.eraChangedOnly }}</span>
+      </label>
       <span v-if="queryResult" class="muted">
         {{ queryResult.total }} / {{ queryResult.totalUnfiltered }} ({{ queryResult.elapsedMs.toFixed(1) }} ms)
       </span>
@@ -259,27 +178,67 @@
     <!-- Split workbench: paginated table + sticky provenance inspector -->
     <div class="split-workbench">
       <div>
-        <n-data-table
-          :columns="columns"
-          :data="queryResult?.items ?? []"
-          :loading="loadingList"
-          :row-props="rowProps"
-          :pagination="false"
-          size="small"
-        />
-        <div v-if="queryResult && queryResult.total > pageSize" class="toolbar" style="margin-top: 10px">
-          <n-pagination v-model:page="page" :page-size="pageSize" :item-count="queryResult.total" size="small" />
+        <div v-if="queryResult && queryResult.items.length > 0" class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ messages.explorer.colKey }}</th>
+                <th>{{ messages.explorer.colEn }}</th>
+                <th>{{ messages.explorer.colOutput }}</th>
+                <th>{{ messages.explorer.colKind }}</th>
+                <th>{{ messages.explorer.colLayer }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in queryResult.items"
+                :key="row.key"
+                class="clickable-row"
+                :class="{ 'selected-row': row.key === selectedKey }"
+                @click="inspectRow(row)"
+              >
+                <td class="mono">{{ row.key }}</td>
+                <td>{{ row.en }}</td>
+                <td>
+                  <strong>{{ row.value }}</strong>
+                </td>
+                <td>
+                  <span class="badge" :class="row.entryKind === 'batch' ? 'badge-info' : ''">
+                    {{ row.entryKind === 'batch' ? messages.explorer.badgeBatch : messages.explorer.badgeMisc }}
+                  </span>
+                </td>
+                <td>
+                  <div class="row-wrap">
+                    <span class="badge">{{ row.layer }}</span>
+                    <span v-if="row.eraChanged" class="badge badge-warning">
+                      {{ messages.explorer.badgeEraChanged }}
+                    </span>
+                    <span v-if="row.hasAlias" class="badge badge-success">{{ messages.explorer.badgeAlias }}</span>
+                    <span v-if="row.addonId" class="badge badge-info">{{ row.addonId }}</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <n-empty
-          v-if="!loadingList && queryResult && queryResult.items.length === 0"
-          :description="messages.explorer.emptyTable"
-          class="section"
-        />
+
+        <div v-else-if="!loadingList" class="empty-box">{{ messages.explorer.emptyTable }}</div>
+
+        <div v-if="queryResult && queryResult.total > pageSize" class="pager">
+          <button type="button" class="btn" :disabled="page <= 1" @click="page--">Prev</button>
+          <span class="muted">{{ page }} / {{ totalPages }}</span>
+          <button type="button" class="btn" :disabled="page >= totalPages" @click="page++">Next</button>
+        </div>
       </div>
 
       <!-- Provenance Inspector -->
-      <n-card size="small" :title="messages.explorer.inspectorTitle" class="inspector-pane" :loading="loadingExplain">
-        <n-empty v-if="!explanation" :description="messages.explorer.inspectorEmpty" />
+      <section class="card inspector-pane">
+        <div class="card-header">
+          <span class="card-title">{{ messages.explorer.inspectorTitle }}</span>
+          <span v-if="loadingExplain" class="muted">…</span>
+        </div>
+
+        <div v-if="!explanation" class="empty-box">{{ messages.explorer.inspectorEmpty }}</div>
 
         <template v-else>
           <div class="final-value-banner">
@@ -291,20 +250,16 @@
             <div v-if="explanation.enValue" class="muted" style="margin-top: 4px">
               {{ messages.explorer.englishSource }}: {{ explanation.enValue }}
             </div>
-            <n-space :size="6" style="margin-top: 8px" wrap>
-              <n-tag size="small" :type="explanation.entryKind === 'batch' ? 'info' : 'default'">
+            <div class="row-wrap" style="margin-top: 8px">
+              <span class="badge" :class="explanation.entryKind === 'batch' ? 'badge-info' : ''">
                 {{ explanation.entryKind === 'batch' ? messages.explorer.badgeBatch : messages.explorer.badgeMisc }}
-              </n-tag>
-              <n-tag size="small">{{ explanation.locale }}</n-tag>
-              <n-tag v-if="explanation.target === 'gt6-legacy'" size="small" type="warning">
-                {{ explanation.era }}
-              </n-tag>
-              <n-tag v-if="explanation.gt6ce" size="small" type="success">{{ explanation.gt6ce.mechanism }}</n-tag>
-              <n-tag v-if="explanation.gt6Legacy" size="small" type="success">{{ explanation.gt6Legacy.layer }}</n-tag>
-              <n-tag size="small" :bordered="false" class="mono">
-                {{ explanation.gt6ce?.ruleId ?? explanation.gt6Legacy?.ruleId }}
-              </n-tag>
-            </n-space>
+              </span>
+              <span class="badge">{{ explanation.locale }}</span>
+              <span v-if="explanation.target === 'gt6-legacy'" class="badge badge-warning">{{ explanation.era }}</span>
+              <span v-if="explanation.gt6ce" class="badge badge-success">{{ explanation.gt6ce.mechanism }}</span>
+              <span v-if="explanation.gt6Legacy" class="badge badge-success">{{ explanation.gt6Legacy.layer }}</span>
+              <span class="badge mono">{{ explanation.gt6ce?.ruleId ?? explanation.gt6Legacy?.ruleId }}</span>
+            </div>
           </div>
 
           <!-- GT6CE Explanation Details -->
@@ -316,54 +271,79 @@
 
             <div v-if="explanation.gt6ce.tagTrace" class="section">
               <div class="section-title">{{ messages.explorer.tagTraceHeading }}</div>
-              <n-descriptions bordered :column="2" size="small">
-                <n-descriptions-item label="mode">{{ explanation.gt6ce.tagTrace.mode }}</n-descriptions-item>
-                <n-descriptions-item label="slot">{{ explanation.gt6ce.tagTrace.slot ?? '—' }}</n-descriptions-item>
-                <n-descriptions-item label="template">
-                  {{ explanation.gt6ce.tagTrace.template ?? '—' }}
-                </n-descriptions-item>
-                <n-descriptions-item label="usedKeys">
-                  <span class="mono">{{ explanation.gt6ce.tagTrace.usedKeys.join(', ') || '—' }}</span>
-                </n-descriptions-item>
-              </n-descriptions>
+              <table class="kv-table">
+                <tbody>
+                  <tr>
+                    <th>mode</th>
+                    <td>{{ explanation.gt6ce.tagTrace.mode }}</td>
+                  </tr>
+                  <tr>
+                    <th>slot</th>
+                    <td>{{ explanation.gt6ce.tagTrace.slot ?? '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th>template</th>
+                    <td class="mono">{{ explanation.gt6ce.tagTrace.template ?? '—' }}</td>
+                  </tr>
+                  <tr>
+                    <th>usedKeys</th>
+                    <td class="mono">{{ explanation.gt6ce.tagTrace.usedKeys.join(', ') || '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             <div v-if="explanation.gt6ce.localeComparisons.length > 0" class="section">
               <div class="section-title">{{ messages.explorer.localeCompareHeading }}</div>
-              <n-descriptions bordered :column="1" size="small">
-                <n-descriptions-item
-                  v-for="cmp in explanation.gt6ce.localeComparisons"
-                  :key="cmp.locale"
-                  :label="cmp.locale"
-                >
-                  <strong>{{ cmp.value ?? '—' }}</strong>
-                  <n-tag size="tiny" style="margin-left: 6px" :type="cmp.autoDedupEnabled ? 'info' : 'default'">
-                    dedup={{ cmp.autoDedupEnabled ? 'on' : 'off' }}
-                  </n-tag>
-                  <span v-if="cmp.note" class="muted" style="margin-left: 6px">{{ cmp.note }}</span>
-                </n-descriptions-item>
-              </n-descriptions>
-              <n-alert v-if="state.locale === 'ja_jp'" type="info" :show-icon="false" style="margin-top: 8px">
+              <table class="kv-table">
+                <tbody>
+                  <tr v-for="cmp in explanation.gt6ce.localeComparisons" :key="cmp.locale">
+                    <th class="mono">{{ cmp.locale }}</th>
+                    <td>
+                      <strong>{{ cmp.value ?? '—' }}</strong>
+                      <span class="badge" :class="cmp.autoDedupEnabled ? 'badge-info' : ''" style="margin-left: 6px">
+                        dedup={{ cmp.autoDedupEnabled ? 'on' : 'off' }}
+                      </span>
+                      <span v-if="cmp.note" class="muted" style="margin-left: 6px">{{ cmp.note }}</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <div v-if="state.locale === 'ja_jp'" class="alert alert-info" style="margin-top: 8px">
                 {{ messages.explorer.jaNoAutoDedupNote }}
-              </n-alert>
+              </div>
             </div>
 
             <div v-if="explanation.gt6ce.kbRecord" class="section">
               <div class="section-title">{{ messages.explorer.kbRecordHeading }}</div>
-              <n-descriptions bordered :column="2" size="small">
-                <n-descriptions-item label="kind">{{ explanation.gt6ce.kbRecord.kind }}</n-descriptions-item>
-                <n-descriptions-item label="id">{{ explanation.gt6ce.kbRecord.id }}</n-descriptions-item>
-                <n-descriptions-item label="en">{{ explanation.gt6ce.kbRecord.en }}</n-descriptions-item>
-                <n-descriptions-item label="zh">{{ explanation.gt6ce.kbRecord.zh }}</n-descriptions-item>
-                <n-descriptions-item v-if="explanation.gt6ce.kbRecord.admission" label="admission">
-                  <n-tag
-                    size="tiny"
-                    :type="explanation.gt6ce.kbRecord.admission.startsWith('manual:') ? 'warning' : 'success'"
-                  >
-                    {{ explanation.gt6ce.kbRecord.admission }}
-                  </n-tag>
-                </n-descriptions-item>
-              </n-descriptions>
+              <table class="kv-table">
+                <tbody>
+                  <tr>
+                    <th>kind / id</th>
+                    <td class="mono">{{ explanation.gt6ce.kbRecord.kind }} : {{ explanation.gt6ce.kbRecord.id }}</td>
+                  </tr>
+                  <tr>
+                    <th>en / zh</th>
+                    <td>
+                      {{ explanation.gt6ce.kbRecord.en }} →
+                      <strong>{{ explanation.gt6ce.kbRecord.zh }}</strong>
+                    </td>
+                  </tr>
+                  <tr v-if="explanation.gt6ce.kbRecord.admission">
+                    <th>admission</th>
+                    <td>
+                      <span
+                        class="badge"
+                        :class="
+                          explanation.gt6ce.kbRecord.admission.startsWith('manual:') ? 'badge-warning' : 'badge-success'
+                        "
+                      >
+                        {{ explanation.gt6ce.kbRecord.admission }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             <div v-if="explanation.gt6ce.notes.length > 0" class="section">
@@ -385,118 +365,142 @@
                   class="pipeline-step"
                   :class="{ active: explanation.gt6Legacy.layer === step.id }"
                 >
-                  <n-tag size="tiny" :type="explanation.gt6Legacy.layer === step.id ? 'success' : 'default'">
+                  <span class="badge" :class="explanation.gt6Legacy.layer === step.id ? 'badge-success' : ''">
                     {{ explanation.gt6Legacy.layer === step.id ? 'HIT' : '—' }}
-                  </n-tag>
+                  </span>
                   <span>{{ step.label }}</span>
                 </div>
               </div>
             </div>
 
-            <n-space
+            <div
               v-if="
                 explanation.gt6Legacy.dedupApplied ||
                 explanation.gt6Legacy.oreAliasRule ||
                 explanation.gt6Legacy.addonName
               "
-              :size="6"
-              wrap
-              class="section"
+              class="row-wrap section"
             >
-              <n-tag v-if="explanation.gt6Legacy.dedupApplied" size="small" type="success">
+              <span v-if="explanation.gt6Legacy.dedupApplied" class="badge badge-success">
                 {{ messages.explorer.dedupApplied }}: {{ explanation.gt6Legacy.dedupApplied }}
-              </n-tag>
-              <n-tag v-if="explanation.gt6Legacy.oreAliasRule" size="small" type="warning">
+              </span>
+              <span v-if="explanation.gt6Legacy.oreAliasRule" class="badge badge-warning">
                 {{ messages.explorer.oreAliasRule }}: {{ explanation.gt6Legacy.oreAliasRule }}
-              </n-tag>
-              <n-tag v-if="explanation.gt6Legacy.addonName" size="small" type="info">
+              </span>
+              <span v-if="explanation.gt6Legacy.addonName" class="badge badge-info">
                 {{ messages.explorer.badgeAddon }}: {{ explanation.gt6Legacy.addonName }}
-              </n-tag>
-            </n-space>
+              </span>
+            </div>
 
             <div v-if="explanation.gt6Legacy.kbRecord" class="section">
               <div class="section-title">{{ messages.explorer.kbRecordHeading }}</div>
-              <n-descriptions bordered :column="2" size="small">
-                <n-descriptions-item label="kind">{{ explanation.gt6Legacy.kbRecord.kind }}</n-descriptions-item>
-                <n-descriptions-item label="id">{{ explanation.gt6Legacy.kbRecord.id }}</n-descriptions-item>
-                <n-descriptions-item label="en">{{ explanation.gt6Legacy.kbRecord.en }}</n-descriptions-item>
-                <n-descriptions-item label="zh">{{ explanation.gt6Legacy.kbRecord.zh }}</n-descriptions-item>
-                <n-descriptions-item v-if="explanation.gt6Legacy.kbRecord.admission" label="admission">
-                  <n-tag
-                    size="tiny"
-                    :type="explanation.gt6Legacy.kbRecord.admission.startsWith('manual:') ? 'warning' : 'success'"
-                  >
-                    {{ explanation.gt6Legacy.kbRecord.admission }}
-                  </n-tag>
-                </n-descriptions-item>
-              </n-descriptions>
+              <table class="kv-table">
+                <tbody>
+                  <tr>
+                    <th>kind / id</th>
+                    <td class="mono">
+                      {{ explanation.gt6Legacy.kbRecord.kind }} : {{ explanation.gt6Legacy.kbRecord.id }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>en / zh</th>
+                    <td>
+                      {{ explanation.gt6Legacy.kbRecord.en }} →
+                      <strong>{{ explanation.gt6Legacy.kbRecord.zh }}</strong>
+                    </td>
+                  </tr>
+                  <tr v-if="explanation.gt6Legacy.kbRecord.admission">
+                    <th>admission</th>
+                    <td>
+                      <span
+                        class="badge"
+                        :class="
+                          explanation.gt6Legacy.kbRecord.admission.startsWith('manual:')
+                            ? 'badge-warning'
+                            : 'badge-success'
+                        "
+                      >
+                        {{ explanation.gt6Legacy.kbRecord.admission }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             <div v-if="explanation.gt6Legacy.eraDiff" class="section">
               <div class="section-title">{{ messages.explorer.eraDiffHeading }}</div>
-              <n-alert v-if="explanation.gt6Legacy.eraDiff.bypassedBook" type="info" :show-icon="false">
+              <div v-if="explanation.gt6Legacy.eraDiff.bypassedBook" class="alert alert-info">
                 {{ messages.explorer.eraBypassedBookBadge }}
-              </n-alert>
-              <n-descriptions v-else bordered :column="2" size="small">
-                <n-descriptions-item label="Before">{{ explanation.gt6Legacy.eraDiff.before }}</n-descriptions-item>
-                <n-descriptions-item label="After">{{ explanation.gt6Legacy.eraDiff.after }}</n-descriptions-item>
-                <n-descriptions-item label="Rules">
-                  {{
-                    explanation.gt6Legacy.eraDiff.appliedRules
-                      .map((r) => `${r.ruleId}(${r.from}→${r.to})`)
-                      .join(', ') || '—'
-                  }}
-                </n-descriptions-item>
-                <n-descriptions-item label="Protected">
-                  <n-tag
-                    v-for="term in explanation.gt6Legacy.eraDiff.appliedRules.flatMap((r) => r.protectedExcludes)"
-                    :key="term"
-                    size="tiny"
-                    type="warning"
-                    style="margin-right: 4px"
-                  >
-                    {{ term }}
-                  </n-tag>
-                  <span
-                    v-if="explanation.gt6Legacy.eraDiff.appliedRules.every((r) => r.protectedExcludes.length === 0)"
-                  >
-                    —
-                  </span>
-                </n-descriptions-item>
-              </n-descriptions>
+              </div>
+              <table v-else class="kv-table">
+                <tbody>
+                  <tr>
+                    <th>Before → After</th>
+                    <td>
+                      {{ explanation.gt6Legacy.eraDiff.before }} →
+                      <strong>{{ explanation.gt6Legacy.eraDiff.after }}</strong>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Rules</th>
+                    <td>
+                      {{
+                        explanation.gt6Legacy.eraDiff.appliedRules
+                          .map((r) => `${r.ruleId}(${r.from}→${r.to})`)
+                          .join(', ') || '—'
+                      }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Protected</th>
+                    <td>
+                      <span
+                        v-for="term in explanation.gt6Legacy.eraDiff.appliedRules.flatMap((r) => r.protectedExcludes)"
+                        :key="term"
+                        class="badge badge-warning"
+                        style="margin-right: 4px"
+                      >
+                        {{ term }}
+                      </span>
+                      <span
+                        v-if="explanation.gt6Legacy.eraDiff.appliedRules.every((r) => r.protectedExcludes.length === 0)"
+                      >
+                        —
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             <div v-if="explanation.gt6Legacy.legacyPatternTrace" class="section">
               <div class="section-title">{{ messages.explorer.patternTraceHeading }}</div>
-              <div class="token-row" style="margin-bottom: 8px">
-                <n-tag
+              <div class="row-wrap" style="margin-bottom: 8px">
+                <span
                   v-for="(token, idx) in explanation.gt6Legacy.legacyPatternTrace.tokens"
                   :key="`${token}-${idx}`"
-                  size="tiny"
+                  class="badge mono"
                 >
                   {{ token }}
-                </n-tag>
+                </span>
               </div>
-              <n-collapse>
-                <n-collapse-item
-                  :title="`Steps (${explanation.gt6Legacy.legacyPatternTrace.steps.length})`"
-                  name="trace"
-                >
-                  <div class="trace-list">
-                    <div
-                      v-for="(step, idx) in explanation.gt6Legacy.legacyPatternTrace.steps"
-                      :key="idx"
-                      class="trace-step"
-                    >
-                      <div class="trace-head">
-                        <n-tag size="tiny" :type="stageType(step.stage)">{{ step.stage }}</n-tag>
-                        <span class="trace-message">{{ step.message }}</span>
-                      </div>
-                      <pre v-if="step.data" class="trace-data">{{ JSON.stringify(step.data, null, 2) }}</pre>
+              <details class="details-box">
+                <summary>Steps ({{ explanation.gt6Legacy.legacyPatternTrace.steps.length }})</summary>
+                <div class="trace-list">
+                  <div
+                    v-for="(step, idx) in explanation.gt6Legacy.legacyPatternTrace.steps"
+                    :key="idx"
+                    class="trace-step"
+                  >
+                    <div class="trace-head">
+                      <span :class="stageBadgeClass(step.stage)">{{ step.stage }}</span>
+                      <span class="trace-message">{{ step.message }}</span>
                     </div>
+                    <pre v-if="step.data" class="trace-data">{{ JSON.stringify(step.data, null, 2) }}</pre>
                   </div>
-                </n-collapse-item>
-              </n-collapse>
+                </div>
+              </details>
             </div>
 
             <div v-if="explanation.gt6Legacy.notes.length > 0" class="section">
@@ -507,7 +511,7 @@
             </div>
           </template>
         </template>
-      </n-card>
+      </section>
     </div>
   </div>
 </template>

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-  import { NAlert, NButton, NCard, NCheckbox, NDrawer, NDrawerContent, NInput, NSelect, NSpace, NTag } from 'naive-ui';
-  import { useMessage } from 'naive-ui';
   import { computed, ref } from 'vue';
   import {
     buildBundledSamplePayload,
@@ -37,7 +35,7 @@
   }>();
 
   const { messages, formatTemplate } = useI18n();
-  const message = useMessage();
+  const notice = ref<{ type: 'success' | 'warning' | 'error'; text: string } | null>(null);
 
   const mirror = ref<MirrorPreset>('github-raw');
   const gt6ceRef = ref('master');
@@ -53,11 +51,6 @@
   const fetchStatus = ref('');
   const dragActive = ref(false);
   const fetchCache = new Map<string, ArrayBuffer>();
-
-  const mirrorOptions = computed(() => [
-    { label: messages.value.sources.mirrorGithubRaw, value: 'github-raw' },
-    { label: messages.value.sources.mirrorJsdelivr, value: 'jsdelivr' },
-  ]);
 
   const roleOptions: Array<{ label: string; value: CustomAssetRole }> = [
     { label: 'GT6CE en_us.json', value: 'gt6ce.en_us' },
@@ -84,14 +77,22 @@
     return messages.value.sources.kindSample;
   });
 
+  function close(): void {
+    emit('update:show', false);
+  }
+
   function loadSample(): void {
     emit('load-payload', buildBundledSamplePayload(), false);
-    message.success(formatTemplate(messages.value.sources.fetchSuccess, { label: messages.value.sources.kindSample }));
+    notice.value = {
+      type: 'success',
+      text: formatTemplate(messages.value.sources.fetchSuccess, { label: messages.value.sources.kindSample }),
+    };
   }
 
   async function runGithubFetch(mode: 'gt6ce-only' | 'selected' | 'kb-only'): Promise<void> {
     fetching.value = true;
     fetchStatus.value = '';
+    notice.value = null;
     try {
       const payload = await fetchGithubRawDataset({
         mirror: mirror.value,
@@ -107,10 +108,16 @@
         },
       });
       emit('load-payload', payload, mode === 'kb-only');
-      message.success(formatTemplate(messages.value.sources.fetchSuccess, { label: payload.sourceMeta.label }));
+      notice.value = {
+        type: 'success',
+        text: formatTemplate(messages.value.sources.fetchSuccess, { label: payload.sourceMeta.label }),
+      };
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      message.error(formatTemplate(messages.value.sources.fetchFailed, { error: detail }));
+      notice.value = {
+        type: 'error',
+        text: formatTemplate(messages.value.sources.fetchFailed, { error: detail }),
+      };
     } finally {
       fetching.value = false;
       fetchStatus.value = '';
@@ -120,16 +127,23 @@
   async function runCustomFetch(): Promise<void> {
     if (!customUrl.value.trim()) return;
     fetching.value = true;
+    notice.value = null;
     try {
       const payload = await fetchCustomRawAsset(customUrl.value, customRole.value, {
         addonName: customAddonName.value || undefined,
         cache: fetchCache,
       });
       emit('load-payload', payload, true);
-      message.success(formatTemplate(messages.value.sources.fetchSuccess, { label: payload.sourceMeta.label }));
+      notice.value = {
+        type: 'success',
+        text: formatTemplate(messages.value.sources.fetchSuccess, { label: payload.sourceMeta.label }),
+      };
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      message.error(formatTemplate(messages.value.sources.fetchFailed, { error: detail }));
+      notice.value = {
+        type: 'error',
+        text: formatTemplate(messages.value.sources.fetchFailed, { error: detail }),
+      };
     } finally {
       fetching.value = false;
     }
@@ -138,17 +152,27 @@
   async function handleFiles(fileList: FileList | null): Promise<void> {
     if (!fileList || fileList.length === 0) return;
     fetching.value = true;
+    notice.value = null;
     try {
       const files = [...fileList];
       const { payload, ignored } = await buildLocalFilesPayload(files);
       emit('load-payload', payload, true);
-      if (ignored.length > 0) {
-        message.warning(`Ignored unrecognized files: ${ignored.join(', ')}`);
-      }
-      message.success(formatTemplate(messages.value.sources.fetchSuccess, { label: payload.sourceMeta.label }));
+      notice.value =
+        ignored.length > 0
+          ? {
+              type: 'warning',
+              text: `${formatTemplate(messages.value.sources.fetchSuccess, { label: payload.sourceMeta.label })} (ignored: ${ignored.join(', ')})`,
+            }
+          : {
+              type: 'success',
+              text: formatTemplate(messages.value.sources.fetchSuccess, { label: payload.sourceMeta.label }),
+            };
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      message.error(formatTemplate(messages.value.sources.fetchFailed, { error: detail }));
+      notice.value = {
+        type: 'error',
+        text: formatTemplate(messages.value.sources.fetchFailed, { error: detail }),
+      };
     } finally {
       fetching.value = false;
       dragActive.value = false;
@@ -169,146 +193,198 @@
 </script>
 
 <template>
-  <n-drawer :show="show" :width="560" placement="right" @update:show="(v) => emit('update:show', v)">
-    <n-drawer-content :title="messages.sources.title" closable>
-      <n-space vertical :size="14">
-        <n-alert type="info" :show-icon="false">
-          {{ messages.sources.description }}
-        </n-alert>
+  <div v-if="show" class="drawer-backdrop" @click.self="close">
+    <aside role="dialog" aria-modal="true" :aria-label="messages.sources.title" class="drawer-panel">
+      <div class="drawer-header">
+        <strong>{{ messages.sources.title }}</strong>
+        <button type="button" class="btn" aria-label="Close" @click="close">×</button>
+      </div>
 
-        <n-card v-if="summary" size="small" :title="messages.sources.loadedAssetsTitle">
-          <n-space align="center" :size="8" wrap>
-            <n-tag size="small" type="info">{{ kindLabel }}</n-tag>
-            <n-tag size="small" :type="summary.hasKb ? 'success' : 'warning'">
-              {{ summary.hasKb ? messages.sources.kbBoundBadge : messages.sources.kbUnboundBadge }}
-            </n-tag>
-            <n-tag size="small">GT6CE: {{ summary.gt6ceKeyCount }} ({{ summary.gt6ceLocales.join('/') || '—' }})</n-tag>
-            <n-tag size="small">GT6 1.7.10: {{ summary.gt6KeyCount }}</n-tag>
-            <n-tag v-if="summary.hasKb" size="small">
-              KB: {{ summary.kbCounts.materials }}M / {{ summary.kbCounts.glossary }}G /
-              {{ summary.kbCounts.entities }}E
-            </n-tag>
-            <n-tag size="small">{{ messages.sources.parseTimeLabel }}: {{ summary.parseMs.toFixed(1) }} ms</n-tag>
-          </n-space>
-          <div class="muted" style="margin-top: 8px">{{ summary.sourceLabel }}</div>
-        </n-card>
+      <div class="drawer-body">
+        <div class="stack">
+          <div class="alert alert-info">{{ messages.sources.description }}</div>
 
-        <n-alert v-if="fetchStatus" type="warning" :show-icon="false">{{ fetchStatus }}</n-alert>
+          <section v-if="summary" class="card">
+            <div class="card-header">
+              <span class="card-title">{{ messages.sources.loadedAssetsTitle }}</span>
+            </div>
+            <div class="row-wrap">
+              <span class="badge badge-info">{{ kindLabel }}</span>
+              <span class="badge" :class="summary.hasKb ? 'badge-success' : 'badge-warning'">
+                {{ summary.hasKb ? messages.sources.kbBoundBadge : messages.sources.kbUnboundBadge }}
+              </span>
+              <span class="badge">
+                GT6CE: {{ summary.gt6ceKeyCount }} ({{ summary.gt6ceLocales.join('/') || '—' }})
+              </span>
+              <span class="badge">GT6 1.7.10: {{ summary.gt6KeyCount }}</span>
+              <span v-if="summary.hasKb" class="badge">
+                KB: {{ summary.kbCounts.materials }}M / {{ summary.kbCounts.glossary }}G /
+                {{ summary.kbCounts.entities }}E
+              </span>
+              <span class="badge">{{ messages.sources.parseTimeLabel }}: {{ summary.parseMs.toFixed(1) }} ms</span>
+            </div>
+            <div class="muted" style="margin-top: 8px">{{ summary.sourceLabel }}</div>
+          </section>
 
-        <!-- Tier 1: GitHub Raw -->
-        <n-card size="small" :title="messages.sources.tierGithubTitle">
-          <p class="muted card-desc">{{ messages.sources.tierGithubDesc }}</p>
-          <n-space vertical :size="10">
-            <div class="form-grid-2">
-              <div>
-                <div class="field-label">{{ messages.sources.mirrorLabel }}</div>
-                <n-select v-model:value="mirror" :options="mirrorOptions" size="small" />
+          <div v-if="fetchStatus" class="alert alert-warning">{{ fetchStatus }}</div>
+          <div v-if="notice" class="alert" :class="`alert-${notice.type}`">
+            <span>{{ notice.text }}</span>
+            <button type="button" class="btn" @click="notice = null">×</button>
+          </div>
+
+          <!-- Tier 1: GitHub Raw -->
+          <section class="card">
+            <div class="card-header">
+              <span class="card-title">{{ messages.sources.tierGithubTitle }}</span>
+            </div>
+            <p class="muted card-desc">{{ messages.sources.tierGithubDesc }}</p>
+            <div class="stack" style="gap: 10px">
+              <div class="form-grid-2">
+                <div>
+                  <div class="field-label">{{ messages.sources.mirrorLabel }}</div>
+                  <select v-model="mirror" class="select-input" style="width: 100%">
+                    <option value="github-raw">{{ messages.sources.mirrorGithubRaw }}</option>
+                    <option value="jsdelivr">{{ messages.sources.mirrorJsdelivr }}</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="field-label">{{ messages.sources.gt6ceRefLabel }}</div>
+                  <input v-model="gt6ceRef" type="text" class="text-input" style="width: 100%" placeholder="master" />
+                </div>
               </div>
+
               <div>
-                <div class="field-label">{{ messages.sources.gt6ceRefLabel }}</div>
-                <n-input v-model:value="gt6ceRef" size="small" placeholder="master" />
+                <div class="field-label">{{ messages.sources.kbRefLabel }}</div>
+                <input v-model="kbRef" type="text" class="text-input" style="width: 100%" placeholder="master" />
+              </div>
+
+              <div class="stack" style="gap: 6px">
+                <label class="check-pill">
+                  <input v-model="includeKb" type="checkbox" />
+                  <span>{{ messages.sources.includeKbToggle }}</span>
+                </label>
+                <label class="check-pill">
+                  <input v-model="includeGt6Corpus" type="checkbox" />
+                  <span>{{ messages.sources.includeGt6CorpusToggle }}</span>
+                </label>
+                <label class="check-pill">
+                  <input v-model="includeLegacyConfig" type="checkbox" />
+                  <span>{{ messages.sources.includeLegacyConfigToggle }}</span>
+                </label>
+              </div>
+
+              <div class="row-wrap">
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  :disabled="fetching || busy"
+                  @click="runGithubFetch('selected')"
+                >
+                  {{ messages.sources.fetchFullBtn }}
+                </button>
+                <button type="button" class="btn" :disabled="fetching || busy" @click="runGithubFetch('gt6ce-only')">
+                  {{ messages.sources.fetchGt6ceOnlyBtn }}
+                </button>
+                <button
+                  v-if="summary && !summary.hasKb"
+                  type="button"
+                  class="btn"
+                  :disabled="fetching || busy"
+                  @click="runGithubFetch('kb-only')"
+                >
+                  {{ messages.sources.fetchKbOnlyBtn }}
+                </button>
               </div>
             </div>
-            <div>
-              <div class="field-label">{{ messages.sources.kbRefLabel }}</div>
-              <n-input v-model:value="kbRef" size="small" placeholder="master" />
-            </div>
-            <n-space vertical :size="4">
-              <n-checkbox v-model:checked="includeKb">{{ messages.sources.includeKbToggle }}</n-checkbox>
-              <n-checkbox v-model:checked="includeGt6Corpus">{{ messages.sources.includeGt6CorpusToggle }}</n-checkbox>
-              <n-checkbox v-model:checked="includeLegacyConfig">
-                {{ messages.sources.includeLegacyConfigToggle }}
-              </n-checkbox>
-            </n-space>
-            <n-space wrap :size="8">
-              <n-button size="small" type="primary" :loading="fetching || busy" @click="runGithubFetch('selected')">
-                {{ messages.sources.fetchFullBtn }}
-              </n-button>
-              <n-button size="small" :loading="fetching || busy" @click="runGithubFetch('gt6ce-only')">
-                {{ messages.sources.fetchGt6ceOnlyBtn }}
-              </n-button>
-              <n-button
-                v-if="summary && !summary.hasKb"
-                size="small"
-                type="info"
-                :loading="fetching || busy"
-                @click="runGithubFetch('kb-only')"
-              >
-                {{ messages.sources.fetchKbOnlyBtn }}
-              </n-button>
-            </n-space>
-          </n-space>
-        </n-card>
+          </section>
 
-        <!-- Tier 2: Custom Raw URL -->
-        <n-card size="small" :title="messages.sources.tierCustomTitle">
-          <p class="muted card-desc">{{ messages.sources.tierCustomDesc }}</p>
-          <n-space vertical :size="8">
-            <n-input v-model:value="customUrl" size="small" :placeholder="messages.sources.customUrlPlaceholder" />
-            <div class="form-grid-2">
-              <n-select v-model:value="customRole" :options="roleOptions" size="small" />
-              <n-input
-                v-if="customRole === 'gt6.addon'"
-                v-model:value="customAddonName"
-                size="small"
-                placeholder="addon id (e.g. qwertech)"
+          <!-- Tier 2: Custom Raw URL -->
+          <section class="card">
+            <div class="card-header">
+              <span class="card-title">{{ messages.sources.tierCustomTitle }}</span>
+            </div>
+            <p class="muted card-desc">{{ messages.sources.tierCustomDesc }}</p>
+            <div class="stack" style="gap: 8px">
+              <input
+                v-model="customUrl"
+                type="url"
+                class="text-input"
+                style="width: 100%"
+                :placeholder="messages.sources.customUrlPlaceholder"
               />
-              <n-button
-                v-else
-                size="small"
-                type="primary"
-                :disabled="!customUrl.trim()"
-                :loading="fetching || busy"
+              <div class="form-grid-2">
+                <select v-model="customRole" class="select-input" style="width: 100%">
+                  <option v-for="opt in roleOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+                </select>
+                <input
+                  v-if="customRole === 'gt6.addon'"
+                  v-model="customAddonName"
+                  type="text"
+                  class="text-input"
+                  style="width: 100%"
+                  placeholder="addon id (e.g. qwertech)"
+                />
+                <button
+                  v-else
+                  type="button"
+                  class="btn btn-primary"
+                  :disabled="!customUrl.trim() || fetching || busy"
+                  @click="runCustomFetch"
+                >
+                  {{ messages.sources.fetchCustomBtn }}
+                </button>
+              </div>
+              <button
+                v-if="customRole === 'gt6.addon'"
+                type="button"
+                class="btn btn-primary"
+                :disabled="!customUrl.trim() || fetching || busy"
                 @click="runCustomFetch"
               >
                 {{ messages.sources.fetchCustomBtn }}
-              </n-button>
+              </button>
             </div>
-            <n-button
-              v-if="customRole === 'gt6.addon'"
-              size="small"
-              type="primary"
-              :disabled="!customUrl.trim()"
-              :loading="fetching || busy"
-              @click="runCustomFetch"
+          </section>
+
+          <!-- Tier 2: Local File Drop -->
+          <section class="card">
+            <div class="card-header">
+              <span class="card-title">{{ messages.sources.tierLocalTitle }}</span>
+            </div>
+            <p class="muted card-desc">{{ messages.sources.tierLocalDesc }}</p>
+            <div
+              class="drop-zone"
+              :class="{ active: dragActive }"
+              @dragover.prevent="dragActive = true"
+              @dragleave.prevent="dragActive = false"
+              @drop="onDrop"
             >
-              {{ messages.sources.fetchCustomBtn }}
-            </n-button>
-          </n-space>
-        </n-card>
+              <div class="muted">{{ messages.sources.dropHint }}</div>
+              <label class="file-pick-btn">
+                <input
+                  type="file"
+                  multiple
+                  accept=".json,.jsonl,.jsonc,.lang,.txt"
+                  style="display: none"
+                  @change="onFileInput"
+                />
+                <span>{{ messages.sources.selectFilesBtn }}</span>
+              </label>
+            </div>
+          </section>
 
-        <!-- Tier 2: Local File Drop -->
-        <n-card size="small" :title="messages.sources.tierLocalTitle">
-          <p class="muted card-desc">{{ messages.sources.tierLocalDesc }}</p>
-          <div
-            class="drop-zone"
-            :class="{ active: dragActive }"
-            @dragover.prevent="dragActive = true"
-            @dragleave.prevent="dragActive = false"
-            @drop="onDrop"
-          >
-            <div class="muted">{{ messages.sources.dropHint }}</div>
-            <label class="file-pick-btn">
-              <input
-                type="file"
-                multiple
-                accept=".json,.jsonl,.jsonc,.lang,.txt"
-                style="display: none"
-                @change="onFileInput"
-              />
-              <span>{{ messages.sources.selectFilesBtn }}</span>
-            </label>
-          </div>
-        </n-card>
-
-        <!-- Tier 3: Bundled Sample -->
-        <n-card size="small" :title="messages.sources.tierSampleTitle">
-          <p class="muted card-desc">{{ messages.sources.tierSampleDesc }}</p>
-          <n-button size="small" :disabled="fetching || busy" @click="loadSample">
-            {{ messages.sources.loadSampleBtn }}
-          </n-button>
-        </n-card>
-      </n-space>
-    </n-drawer-content>
-  </n-drawer>
+          <!-- Tier 3: Bundled Sample -->
+          <section class="card">
+            <div class="card-header">
+              <span class="card-title">{{ messages.sources.tierSampleTitle }}</span>
+            </div>
+            <p class="muted card-desc">{{ messages.sources.tierSampleDesc }}</p>
+            <button type="button" class="btn" :disabled="fetching || busy" @click="loadSample">
+              {{ messages.sources.loadSampleBtn }}
+            </button>
+          </section>
+        </div>
+      </div>
+    </aside>
+  </div>
 </template>

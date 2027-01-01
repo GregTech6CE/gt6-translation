@@ -10,7 +10,7 @@ import {
   loadGt6KbScenario,
   loadRealLegacyScenario,
 } from './generators/index.ts';
-import { pendingBrowserWorkerRecord } from './runners/browser.ts';
+import { pendingBrowserWorkerRecord, runBrowserWorkerBench } from './runners/browser.ts';
 import { runLegacyCppBench } from './runners/legacyCpp.ts';
 import { runGt6ceNameExprNodeMainBench, runGt6KbNodeMainBench, runLegacyNodeMainBench } from './runners/nodeMain.ts';
 import { runNodeWorkerBench } from './runners/nodeWorker.ts';
@@ -86,14 +86,29 @@ export async function runBenchCli(args: readonly string[]): Promise<number> {
   const repoRoot = findRepoRoot();
   const runs = Math.max(1, readNumberFlag(args, 'runs', 3));
   const warmup = Math.max(0, readNumberFlag(args, 'warmup', 1));
+  const outFlag = readFlag(args, 'out') ?? 'results/latest.json';
+  const benchRoot = resolve(import.meta.dirname, '..');
+  const outPath = isAbsolute(outFlag) ? outFlag : resolve(benchRoot, outFlag);
+
+  if (args.includes('--browser-only')) {
+    const existing = JSON.parse(readFileSync(outPath, 'utf8')) as BenchmarkReport;
+    console.error('[bench] running Browser Dedicated Worker benchmark (headless Chrome CDP)');
+    const browserWorker = await runBrowserWorkerBench(repoRoot);
+    existing.browserWorker = browserWorker;
+    writeFileSync(outPath, `${JSON.stringify(existing, null, 2)}\n`, 'utf8');
+    console.log(`[bench] 已更新 browserWorker -> ${outPath}`);
+    console.log(JSON.stringify(browserWorker, null, 2));
+    if (browserWorker.status === 'ok' && !browserWorker.allOutputsIdentical) {
+      console.error('[bench] Browser Worker parity 校验失败');
+      return 1;
+    }
+    return 0;
+  }
+
   const scenariosFlag = readFlag(args, 'scenarios');
   const scenarios: BenchmarkScenarioId[] = scenariosFlag
     ? (scenariosFlag.split(',').map((s) => s.trim()) as BenchmarkScenarioId[])
     : [...ALL_SCENARIOS];
-
-  const outFlag = readFlag(args, 'out') ?? 'results/latest.json';
-  const benchRoot = resolve(import.meta.dirname, '..');
-  const outPath = isAbsolute(outFlag) ? outFlag : resolve(benchRoot, outFlag);
 
   const scenarioDescriptors: ScenarioDescriptor[] = [];
   const entries: BenchmarkEntry[] = [];
@@ -151,6 +166,9 @@ export async function runBenchCli(args: readonly string[]): Promise<number> {
     entries.push(runGt6ceNameExprNodeMainBench(gt6ce, 'ja_jp', { warmup, runs }));
   }
 
+  const skipBrowser = args.includes('--skip-browser');
+  const browserWorker = skipBrowser ? pendingBrowserWorkerRecord() : await runBrowserWorkerBench(repoRoot);
+
   const cpuModel = cpus()[0]?.model.replace(/\s+/g, ' ').trim() ?? 'unknown';
   const report: BenchmarkReport = {
     schemaVersion: 1,
@@ -171,7 +189,7 @@ export async function runBenchCli(args: readonly string[]): Promise<number> {
     },
     scenarios: scenarioDescriptors,
     entries,
-    browserWorker: pendingBrowserWorkerRecord(),
+    browserWorker,
   };
 
   mkdirSync(dirname(outPath), { recursive: true });

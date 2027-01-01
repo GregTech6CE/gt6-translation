@@ -21,35 +21,33 @@ Node server 只在开发环境存在。**不提供生产版 Node web 服务**；
 
 ### 1.2 浏览器生产环境
 
-浏览器生产形态是一个**纯静态 web REPL**：
+浏览器生产形态是一个**零外部运行依赖、纯静态多语言只读可解释 web REPL**（Vue 3 语义化原生组件 + 自定义 CSS，无 `naive-ui` / `node:*` 运行时依赖）：
 
-- 没有 Node 后端，静态文件即可运行。
-- 算法运行在 Dedicated Web Worker 中，主线程负责 UI 与轻量结果解析/diff。
-- 只保证当前单 GT6 语料：源文件约 7.66 MB、golden 约 7.38 MB、配置约 136 KB。
-- 状态仅存在内存：刷新即丢失，不做 IndexedDB/OPFS 持久化。
-- 构建时内置一份只读默认 `project.jsonc`；用户可以在内存中编辑并导出 JSONC。
-- 源/golden/unknown 文件通过 File API 上传；目标/unknown 通过 Blob 下载。
-- 不支持 legacy `config.yml` 导入；浏览器只处理 JSONC。
+- 没有 Node 后端，静态文件可直接托管于 GitHub Pages（`.github/workflows/pages.yml`）或任意静态文件服务器。
+- 算法、语料解析与检索全部运行在 Dedicated Web Worker（`ReplDatasetStore` + `EngineHost`）中，主线程仅负责交互渲染与轻量分页视图。
+- 支持 **3 层解耦数据源**：内置轻量样本（`< 30 KB`，秒级首屏就绪）、GitHub Raw / jsDelivr 实时拉取（支持 GT6CE 独立只读模式，无需绑定本仓 KB）与本地文件拖放/选择（`ArrayBuffer` + `Transferable` 零拷贝送入 Worker）。
+- 支持完整 125,676 键（7.53 MB）真实 GT6 语料、GT6 知识库与 GT6CE `NameExpr` 三语（`zh_cn` / `en_us` / `ja_jp`）交互解释、Track B 三引擎（`pattern` / `stream` / `forward`）实测对比与双向时期转换差异（`mc-1.7.10` ↔ `mc-1.20.1+`）。
+- 状态仅存在内存：刷新即重置，不做 IndexedDB/OPFS 持久化，也不向仓库写回配置文件。
 
 ### 1.3 能力矩阵（与当前实现对齐）
 
-> 状态说明：`已实现` 表示仓库代码已落地并通过测试；`规划中（#58 Phase 4）` 表示协议或前端工作台正在重构迁移中。
+> 状态说明：全表均为当前仓库已落地并通过验证的能力边界；浏览器静态生产端明确定位为只读可解释 REPL，不提供向仓库写回配置的能力。
 
-| 能力 | Node CLI | Node dev web | 浏览器生产 web |
+| 能力 | Node CLI | Node dev server | 浏览器静态生产 REPL |
 | --- | --- | --- | --- |
-| 运行全部条目 | 已实现 | 已实现 | 已实现 |
-| 运行任意 key 列表（`keys[]`） | 已实现（runtime 支持） | 规划中（#58 Phase 4） | 规划中（#58 Phase 4） |
-| 运行单 key / trace | 已实现（`testEntry` / `explainGt6Key` / `explainGt6ceKey`） | 已实现（Legacy trace） | 已实现（Legacy trace；双轨解释见 #58 Phase 4） |
-| 任意开始/停止 | 已实现（终止 worker） | 已实现（终止 worker） | 已实现（终止 worker；协作式取消见 #58 Phase 4） |
-| 时间指标 | 已实现（含 `@gt6tg/bench` 分阶段与 p50/p95/p99） | 已实现 | 已实现 |
-| 空间指标 | Node 进程内存 + GC 暂停（`bench`） | worker/进程内存 | 尽力而为 |
-| 上传源语言文件 | 读取仓库/参数路径 | 读取仓库文件（HTTP 通道已提供） | 已实现（当前 `file.text()`；Transferable 零拷贝见 #58 Phase 4） |
-| 下载目标语言文件 | 写 dist | 写 dist（HTTP 下载通道已提供） | 已实现（Blob 下载） |
-| 查看/修改配置 | 只读 | 读写仓库配置 | 内存编辑 + 导出（#58 Phase 4 转为只读可解释 REPL） |
-| 对比 golden / 两次运行 | 已实现 | 已实现 | 已实现（当前部分 diff 在主线程；全 Worker 化见 #58 Phase 4） |
-| GT6CE `NameExpr` 与多语种/时期/附属解释 | 已实现（`@gt6tg/core`） | 规划中（#58 Phase 4） | 规划中（#58 Phase 4） |
-| GitHub Raw 动态拉取与解耦内置样本 | — | — | 规划中（#58 Phase 4） |
-| legacy `config.yml` 导入 | 否（CLI 读 JSONC） | 已实现 | 否（#58 Phase 4 按需支持） |
+| 运行全部条目 | 已实现 | 已实现 | 已实现（Dedicated Worker） |
+| 运行任意 key 列表（`keys[]`） | 已实现（runtime 支持） | 已实现（runtime 支持） | 已实现（`repl.queryEntries` / `job.start`） |
+| 运行单 key / 双轨可解释 trace | 已实现（`testEntry` / `explainGt6Key` / `explainGt6ceKey`） | 已实现（Legacy trace） | 已实现（GT6CE `NameExpr` AST + GT6 KB 5 阶段 + Legacy `LIT/LEX/REDUCE/EMIT`） |
+| 任意开始/停止 | 已实现（终止 worker + `job.cancel`） | 已实现（终止 worker + `job.cancel`） | 已实现（`job.cancel` 协作式取消 + Worker 重建） |
+| 时间指标 | 已实现（含 `@gt6tg/bench` 分阶段与 p50/p95/p99） | 已实现 | 已实现（含 Chrome Headless CDP 基准与 0 `longtask` 验证） |
+| 空间指标 | Node 进程内存 + GC 暂停（`bench`） | worker/进程内存 | 对象计数 + `performance.memory`（尽力而为） |
+| 上传/加载源语言文件 | 读取仓库/参数路径 | 读取仓库文件 / HTTP 通道 | 已实现（`ArrayBuffer` + `Transferable` 零拷贝，已验证 `byteLength === 0`） |
+| 下载目标语言文件 | 写 dist | 写 dist（HTTP 下载通道） | 只读 REPL（无需写盘；支持配置/结果查看） |
+| 查看/修改配置 | 只读 | 读写仓库配置（原子写 + 备份） | 只读（内置默认规则 / 本地上传配置） |
+| 对比 golden / 多引擎对比 | 已实现 | 已实现 | 已实现（Worker 内 `repl.legacyCompare` 对比 `pattern`/`stream`/`forward`） |
+| GT6CE `NameExpr` 与多语种/时期/附属解释 | 已实现（`@gt6tg/core`） | —（CLI 与浏览器 REPL 负责） | 已实现（含 `zh-CN` / `en-US` / `ja-JP` UI 与数据语种切换、双向 `eraDiff`） |
+| GitHub Raw 动态拉取与解耦内置样本 | — | — | 已实现（官方 Raw + jsDelivr 镜像 + 自定义 URL + 轻量内置样本） |
+| legacy `config.yml` 导入 | 否（CLI 读 JSONC） | 已实现 | 否（静态 REPL 仅处理 JSONC / JSON / `.lang`） |
 
 ---
 
@@ -59,10 +57,10 @@ Node server 只在开发环境存在。**不提供生产版 Node web 服务**；
 packages/
   legacy/   原始 C++ 替换器与 workplace 语料（只读基线与可选原生对照）
   core/     双轨纯 TS 算法（Track A: GT6CE NameExpr / GT6 KB 合成；Track B: pattern/stream/forward/auto）+ 配置 + Hook + 领域类型
-  runtime/  EngineHost、JobRunner、编译缓存、传输无关协议
+  runtime/  EngineHost、JobRunner（MessageChannel 让渡 + job.cancel + 有界保留）、ReplDatasetStore（6 项 repl.* RPC）、编译缓存、传输无关协议
   node/     Node 适配：CLI、dev server、worker_threads、文件系统、配置/产物/perf
-  web/      Vue 3 + Naive UI 静态/dev 控制台 + Dedicated Worker 入口
-  bench/    仓库内可复现基准套件（确定性生成器、Node/Worker/可选 C++ Runner、Browser Worker schema）
+  web/      纯静态多语言只读可解释 REPL（Vue 3 语义化原生组件 + 自定义 CSS + Dedicated Worker，零 naive-ui 运行时依赖）
+  bench/    仓库内可复现基准套件（确定性生成器、Node/Worker/可选 C++ Runner、零依赖 Chrome Headless CDP Browser Worker 基准）
 ```
 
 ### 2.1 职责
@@ -70,10 +68,10 @@ packages/
 | 包 | 职责 | 运行环境 |
 | --- | --- | --- |
 | `core` | Track A（GT6CE `NameExpr` AST / `TagNameTranslations`、GT6 KB 5 阶段合成、多语种与 Mojang 时期档位）、Track B（`pattern`/`stream`/`forward`/`auto`、单条 trace、parity 原语）、配置 schema/lint、Hook、领域类型 | Node / 浏览器 Worker（同构，无 `node:*`） |
-| `runtime` | EngineHost、JobRunner、编译缓存、协议端点、客户端/传输接口、hash/clock 注入点 | Node / 浏览器 Worker（同构） |
+| `runtime` | EngineHost、JobRunner（`MessageChannel` 协作式分块、`job.cancel`、`MAX_RETAINED_JOBS = 3`）、`ReplDatasetStore`（`Transferable` 零拷贝解码与 6 项 `repl.*` RPC）、编译缓存、协议端点、客户端/传输接口、hash/clock 注入点 | Node / 浏览器 Worker（同构） |
 | `node` | CLI 门禁、dev server（web 静态托管 + WS/HTTP）、worker_threads 宿主、fs、配置写、dist/perf | 仅 Node |
-| `web` | 统一前端控制台、浏览器 Worker 入口、Worker/WS 客户端、File API、历史对比 | 仅浏览器 |
-| `bench` | 确定性合成语料（`real`/`scale4`/`explode`/`gt6-kb`/`gt6ce-template`）、多端 Runner 与回归报告 | 仅 Node / Playwright |
+| `web` | 纯静态多语言只读可解释 REPL（`EntryExplorerView` / `DualTrackLabView` / `KbBrowserView` / `EraAliasesView` / `SourceDrawer`）、浏览器 Worker 入口、3 层数据源管理器、Transferable 客户端 | 仅浏览器 |
+| `bench` | 确定性合成语料（`real`/`scale4`/`explode`/`gt6-kb`/`gt6ce-template`）、Node/Worker/可选 C++ Runner 与零依赖 Chrome Headless CDP Browser Worker 基准 | 仅 Node + 本地可选 Chrome/C++ |
 | `legacy` | C++ oracle 与 workplace 语料（golden 已固化至 `fixtures/legacy-golden`） | 不参与 TS 依赖 |
 
 ### 2.2 依赖方向
@@ -130,29 +128,25 @@ CLI
 ### 3.2 浏览器生产
 
 ```
-Vue UI（主线程）
-  ↕ CoreClient 协议（postMessage / MessageChannel / transferable）
-Dedicated Web Worker
-  ├── runtime EngineHost（编译缓存、JobRunner）
-  ├── core（算法/配置）
-  └── VirtualWorkspace（实现为 BrowserBackend.virtualFiles）
+Vue 3 语义化 UI（主线程，zh-CN / en-US / ja-JP）
+  ↕ BrowserWorkerTransport / ReplWorkerClient（postMessage + Transferable ArrayBuffer）
+Dedicated Web Worker（dist/assets/main-*.js）
+  ├── runtime EngineHost（编译缓存、MessageChannel JobRunner、job.cancel）
+  ├── runtime ReplDatasetStore（6 项 repl.* RPC、Transferable UTF-8 解码、分页检索、双轨解释）
+  └── core（Track A: GT6CE NameExpr / GT6 KB 合成 / 双向时期映射；Track B: pattern/stream/forward/auto）
 ```
 
 关键点：
 
-- 主线程不加载算法、不解析 7 MB 语料。
-- Worker 内保存编译结果；主线程只拿 `compileId`、摘要、进度和可下载 Blob。
-- 终止 Worker = 立即取消；部分结果和编译缓存丢弃。
-- 历史结果保存在主线程（序列化文本 + 摘要），不依赖 Worker 存活。
+- 主线程不加载算法、不解析 7.53 MB 语料；通过 `ArrayBuffer` + `Transferable` 零拷贝送入 Worker（主线程 `byteLength` 转移后清零，实测全链路 0 `longtask`）。
+- Worker 内保存编译结果、语料索引与最近 `MAX_RETAINED_JOBS = 3` 个有界任务状态；主线程仅接收当前页条目、单条 trace 树与对比摘要。
+- 支持 `job.cancel` 协作式取消（分块 `MessageChannel` 让渡期间检查取消标志）；亦可通过 `worker.terminate()` 强制立即终止并重建 Worker。
+- 生产构建支持 3 层数据源：内置轻量样本（`< 30 KB`）、GitHub Raw / jsDelivr 镜像动态拉取（含 GT6CE 独立只读模式，无需绑定本仓 KB）与本地文件拖放。
 
-### 3.3 模式选择
+### 3.3 构建与静态部署
 
-`web` 同一套 UI，通过 `CoreClient` 选择传输：
-
-- **node 托管构建**：`vite build --mode node`（由 node dev 任务自动调用）默认 `dev` 模式，通过页面同源地址连接 Node dev server；Vite dev 默认也走 `dev`（默认连 `ws://127.0.0.1:5176/__gt6tg_rpc`），可用 `VITE_RPC_URL` 覆盖。URL `?mode=repl` 可强制 Worker，`?mode=dev` 可强制 WS；支持保存仓库配置，HTTP 文件通道已提供但当前 UI 主要读取仓库文件。
-- **纯静态生产**：`vite build` 默认 `worker`，不依赖 Node；配置只读默认值/内存编辑/JSONC 导出；File API。
-
-UI 必须显式显示当前模式及能力差异（例如“保存到仓库”只在 dev 可用）。
+- **纯静态生产**：`npm --prefix packages/web run build`（`vite build`）输出纯静态多语言 REPL 至 `packages/web/dist/`（`base: './'`），经 `.github/workflows/pages.yml` 自动部署到 GitHub Pages，零 Node 运行时依赖。
+- **Node 托管构建**：`npm --prefix packages/web run build:node`（`vite build --mode node`）由 `packages/node` dev server 同源静态托管；配置文件读写与本地仓库校验由 `packages/node` 的 HTTP/WS 与 CLI 负责。
 
 ---
 
@@ -162,8 +156,8 @@ UI 必须显式显示当前模式及能力差异（例如“保存到仓库”�
 
 - 传输无关：协议不依赖 HTTP/WS/Worker 任一实现。
 - 请求/响应 + 通知：请求有 `id`，通知无 `id`。
-- 编译结果不跨边界；只传 `compileId`、摘要、样本。当前 `job.start` 在 `includeArtifacts !== false` 时返回 output/unknown 文本供 CLI 落盘/web 下载；后续可改为 `job.export` 流式导出。
-- 取消是宿主行为：终止 Worker，不进入 runtime 的优雅取消状态机。
+- 编译结果不跨边界；只传 `compileId`、摘要、分页结果与单条解释 trace。`job.start` 在 `includeArtifacts !== false` 时返回 output/unknown 文本供 CLI 落盘，`job.export` 支持按需读取。
+- 取消同时支持**协作式取消**（`job.cancel` 经 `MessageChannel` 分块让渡点检查中断）与**宿主强制终止**（`worker.terminate()`）。
 
 ### 4.2 消息形态
 
@@ -173,11 +167,19 @@ type CoreRequest =
   | { id: number; method: 'config.lint'; params: { text: string } }
   | { id: number; method: 'engine.compile'; params: { text: string } }
   | { id: number; method: 'job.start'; params: { compileId: string; scope: 'all' | 'keys'; keys?: string[] } }
+  | { id: number; method: 'job.cancel'; params: { jobId?: string } }
   | { id: number; method: 'job.status'; params: { jobId: string } }
   | { id: number; method: 'job.export'; params: { jobId: string; kind: 'output' | 'unknown' } }
   | { id: number; method: 'entry.test'; params: { compileId: string; key: string; value?: string } }
   | { id: number; method: 'result.compare'; params: { left: string; right: string; mode: 'golden' | 'run' } }
-  | { id: number; method: 'metrics.snapshot'; params: {} };
+  | { id: number; method: 'metrics.snapshot'; params: {} }
+  // 静态只读可解释 REPL 扩展（全部在 Worker 内 ReplDatasetStore 执行，支持 Transferable ArrayBuffer）
+  | { id: number; method: 'repl.loadDataset'; params: ReplLoadDatasetParams }
+  | { id: number; method: 'repl.queryEntries'; params: ReplQueryEntriesParams }
+  | { id: number; method: 'repl.explainEntry'; params: ReplExplainEntryParams }
+  | { id: number; method: 'repl.legacyCompare'; params: ReplLegacyCompareParams }
+  | { id: number; method: 'repl.eraDiff'; params: ReplEraDiffParams }
+  | { id: number; method: 'repl.getStats'; params: Record<string, never> };
 
 type CoreResponse =
   | { id: number; result: unknown }
@@ -186,6 +188,7 @@ type CoreResponse =
 type CoreEvent =
   | { type: 'event'; event: 'job.progress'; payload: { jobId: string; processed: number; total: number; phase: string } }
   | { type: 'event'; event: 'job.done'; payload: { jobId: string; summary: RunSummary } }
+  | { type: 'event'; event: 'job.cancelled'; payload: { jobId: string; processed: number; total: number } }
   | { type: 'event'; event: 'job.error'; payload: { jobId: string; message: string } }
   | { type: 'event'; event: 'engine.compiled'; payload: { compileId: string; stats: CompileStats } };
 ```
@@ -246,12 +249,13 @@ cache: Map<compileId, { compiled, stats, lastUsed }>
 ### 5.3 JobRunner
 
 - 输入：`CompiledProject` + 源文档 + fallback + scope。
-- 按 2k–5k 条分块处理，每块后让出事件循环，检查是否被宿主终止/是否发送进度。
+- 按 2k–5k 条分块处理，每块通过 `MessageChannel` 零延迟让渡事件循环（避免 `setTimeout(0)` 的 4 ms 嵌套钳制），检查协作式取消信号（`job.cancel`）并发送进度事件。
+- 有界任务保留：`EngineHost` 仅保留最近 **`MAX_RETAINED_JOBS = 3`** 条已完成任务记录，防止长期驻留 Worker 时内存无限增长。
 - 输出：
   - `RunSummary`：source/output/unknown 数、sameAsEnglish、conflictKeys、matchedKeys、候选桶/条目数、timings、hash。
-  - 完整 output/unknown 文本暂存在 runtime；`job.start` 当前随响应返回（由 `includeArtifacts` 控制），`job.export` 保留按需读取；大规模语料可改为纯流式 Blob/分块导出。
+  - 完整 output/unknown 文本按 `MAX_RETAINED_JOBS = 3` 暂存在 runtime；`job.start` 支持 `includeArtifacts` 开关，`job.export` 支持按需读取。
 - 默认不保留 `candidatesByValue`；仅在调试 `includeCandidates` 时保留。当前真实语料候选桶 109,271、条目 114,270，保留会显著增加浏览器内存。
-- 停止 = 宿主 terminate Worker；runtime 不需要实现 pause/resume/cancel 状态机。
+- `ReplDatasetStore`（`packages/runtime/src/repl-store.ts`）：驻留 Worker 内管理静态 REPL 的多数据源（GT6CE 三语 JSON、GT6 1.7.10 知识库/语料、附属包与 Legacy 规则配置），支持 `Transferable` `ArrayBuffer` 零拷贝解码、自动区分 GT6CE `batch` 合成模板 vs `misc` 静态键、双轨可解释 trace、Track B 三引擎对比与双向 `eraDiff`（`mc-1.7.10` ↔ `mc-1.20.1+`）。
 
 ### 5.4 单 key / trace
 
@@ -277,15 +281,11 @@ cache: Map<compileId, { compiled, stats, lastUsed }>
 - dev server 的 HTTP/WS 主线程只做桥接和文件处理。
 - CLI 主线程负责 argv、文件读写、门禁判定；算法在 worker 中执行。
 
-### 6.3 终止语义
+### 6.3 取消与终止语义
 
-- 停止任务 = `worker.terminate()`：
-  - 立即停止 CPU 工作。
-  - 丢弃部分结果。
-  - 丢弃编译缓存。
-  - 下一次运行重新创建 worker、重新编译（16–35 ms）。
-- 不实现 pause/resume；不依赖 SharedArrayBuffer/COOP/COEP。
-- 若未来需要优雅取消，可增加 `job.cancel` 协议，而不改变现有传输。
+- **协作式取消（`job.cancel`）**：`JobRunner` 在每个 `MessageChannel` 分块让渡点检查取消标记，及时退出并派发 `job.cancelled` 事件，保留当前 Worker 与编译缓存。
+- **强制终止（`worker.terminate()`）**：立即停止 CPU 工作、丢弃部分结果与编译缓存，下一次运行重新创建 Worker 并重新编译（~22 ms）。
+- 不实现 pause/resume；不依赖 SharedArrayBuffer/COOP/COEP，兼容纯静态 GitHub Pages 托管。
 
 ### 6.4 Node CLI 分发
 
@@ -323,24 +323,23 @@ packages/node/
   - 写成功后通知 runtime 使用新配置；旧 job 若在运行则先终止（单活动任务）。
 - 浏览器只导出 JSONC，不写仓库。
 
-### 7.3 浏览器 VirtualWorkspace（实现为 BrowserBackend.virtualFiles）
+### 7.3 浏览器数据源与零拷贝载荷（`DataSourceManager` + `ReplDatasetStore`）
 
-浏览器没有真实路径，使用角色映射：
+浏览器没有真实磁盘路径，由 `packages/web/src/data/sources.ts` 管理 3 层数据源并经 `Transferable` `ArrayBuffer` 送入 Worker 内的 `ReplDatasetStore`：
 
 ```
-VirtualWorkspace（BrowserBackend.virtualFiles） {
-  configText: string
-  source?: TextFile
-  fallback?: TextFile
-  golden?: TextFile
-  goldenUnknown?: TextFile
+ReplLoadDatasetParams {
+  replace?: boolean
+  gt6ce?: { enUs?: ArrayBuffer | string; zhCn?: ArrayBuffer | string; jaJp?: ArrayBuffer | string }
+  gt6Kb?: { materials?: ArrayBuffer | string; glossary?: ArrayBuffer | string; entities?: ArrayBuffer | string; ... }
+  gt6Corpus?: { enLang?: ArrayBuffer | string; fallbackLang?: ArrayBuffer | string; legacyConfigJsonc?: ArrayBuffer | string }
+  sourceMeta?: { label: string; kind: 'bundled' | 'github-raw' | 'local-file'; loadedAt: string }
 }
 ```
 
-- 默认配置来自构建期读取 `packages/node/project.jsonc`（Vite `?raw`）。
-- UI 展示 target 配置中的期望文件名，用户按角色上传 source/fallback/golden/unknown。
-- 缺失 source → 不能运行；缺失 fallback → 仅依赖生成器；缺失 golden → parity 提示按现有口径处理。
-- 输出/unknown 在 Worker 内生成，导出时转 Blob 下载。
+- 默认加载轻量内置样本（`packages/web/src/samples/bundledSample.ts`，`< 30 KB`），首屏秒级就绪。
+- 支持一键拉取 GitHub Raw / jsDelivr 实时语料（含 GT6CE 独立只读模式，无需绑定本仓 KB）或本地拖放 `.lang` / `.json` / `.jsonc`。
+- 二进制缓冲区通过 `Transferable` 转移所有权（发送后主线程 `byteLength === 0`），解码、解析与检索全部在 Dedicated Worker 中完成。
 
 ### 7.4 YAML / JSONC
 
@@ -431,36 +430,32 @@ gt6tg gate        # lint + parity + hash + perf
 
 ---
 
-## 11. Web 前端
+## 11. Web 前端（静态多语言只读可解释 REPL）
 
-### 11.1 统一 UI
+### 11.1 视图与交互布局
 
-沿用面板式控制台：
+`packages/web` 采用**零 `naive-ui` 运行时依赖的语义化 Vue 3 + 自定义 CSS（`src/styles.css`）**实现纯静态只读可解释 REPL，内置 `zh-CN` / `en-US` / `ja-JP` 完整 UI 字典与数据语种切换：
 
-- 配置：查看/编辑 JSONC、lint 结果、导入/导出。
-- 目标/文件：source/fallback/golden/unknown 角色与上传/下载。
-- IO 检查：统计、parity、diff、notes。
-- 运行：全量/keys/单 key，开始/停止，进度，时间/空间指标。
-- 单条测试：tokens、候选、选择、trace。
-- 历史/对比：最近 N 次运行、golden 对比、run-to-run diff。
+- **条目探索器（`EntryExplorerView.vue`）**：分页浏览/检索 GT6CE（区分 `batch` 合成模板与 `misc` 静态键）与 GT6 1.7.10 条目，右侧直接展开 `NameExprTree.vue` AST 求值树、GT6 KB 5 阶段合成归因或 Legacy `LIT/LEX/REDUCE/EMIT` trace。
+- **双轨实验室（`DualTrackLabView.vue`）**：输入任意 GT6 1.7.10 或 GT6CE key 进行交互解释，并一键在 Worker 内运行 Track B 三引擎（`pattern` / `stream` / `forward`）全量耗时与 `db41064a4b4c34dd` parity 对照。
+- **知识库浏览器（`KbBrowserView.vue`）**：按分类浏览材料（1,314）、术语（285）、实体（1,610）与附属映射。
+- **时期术语差异（`EraAliasesView.vue`）**：实时演示 `mc-1.7.10` ↔ `mc-1.20.1+` 双向时期术语归一化（输出命中 `appliedRuleIds` 与 `protectedExcludes` 防误伤清单）。
+- **数据源抽屉（`SourceDrawer.vue`）**：支持 3 层数据源切换——轻量内置样本（`< 30 KB`）、GitHub Raw / jsDelivr 实时拉取（支持仅拉取 GT6CE 独立只读模式，不强制绑定本仓 KB）与本地文件拖放（`ArrayBuffer` + `Transferable` 零拷贝送入 Worker）。
 
-### 11.2 传输选择
+### 11.2 传输与部署
 
-- node 托管构建：`RpcClient`（同源 WS）+ `fetch`/HTTP 文件。
-- 纯静态生产：`BrowserWorkerTransport` + File API。
-- `ConsoleBackend` 对上暴露统一方法；组件不直接依赖 WebSocket/Worker。
+- 纯静态生产：`BrowserWorkerTransport` + `ReplWorkerClient`（`toCloneable()` 自动解包 Vue Proxy 并保留 `Transferable` `ArrayBuffer`）直连 Dedicated Worker。
+- GitHub Pages 自动发布：`.github/workflows/pages.yml` 在 `master` 推送与手动触发时构建 `packages/web/dist/` 并部署。
 
-### 11.3 构建
+### 11.3 构建与门禁
 
-- `vite build` 输出纯静态 REPL；`vite build --mode node` 输出由 node 托管的构建，默认使用同源 WS。
-- `base: './'` 以支持任意静态托管。
-- Worker 作为独立 chunk 打包。
-- 默认配置在构建期从 `packages/node/project.jsonc` 读取（`?raw`/alias），作为数据依赖，不引入 node 运行时。
-- 构建门禁：若 Worker bundle 出现 `node:*`/`fs`，构建失败。
+- `vite build` 输出纯静态 REPL（`index-*.js` 294.25 kB / 92.28 kB gzip、`index-*.css` 11.45 kB / 2.78 kB gzip、Worker `main-*.js` 224.86 kB）；`vite build --mode node` 输出由 `packages/node` 托管的构建。
+- `base: './'` 以支持任意子路径静态托管。
+- Worker 作为独立 chunk 打包，零 `node:*` / `fs` 引用，且通过 `.github/workflows/ci.yml` 的双平台门禁（`typecheck`、`lint`、`format:check`、`test`、`build`、`build:node`）。
 
 ---
 
-## 12. 目标目录
+## 12. 仓库目录结构
 
 ```
 packages/core/src/
@@ -469,12 +464,15 @@ packages/core/src/
   types/{index,api,config,issues,lang,parity,timing}.ts
   config/{index,jsonc,lint,schema}.ts
   hooks/{index,types,emitter}.ts
-  engine/{index,tokenizer,model,lexicon,compile,matcher,apply,entryTest,legacyLang,stats,parity,timing}.ts
+  engine/{index,tokenizer,model,lexicon,compile,matcher,forward,stream,legacyEngine,apply,entryTest,legacyLang,stats,parity,timing}.ts
+  gt6ce/{index,nameExpr}.ts
+  kb/{index,types,schema,locale,era,load,validate,syncGt6ce,generateGt6,reconcile,renderMd,extractGt6}.ts
 
 packages/runtime/src/
   index.ts
-  host.ts                 # EngineHost
-  job.ts                  # 分块 JobRunner
+  host.ts                 # EngineHost（编译缓存 + MAX_RETAINED_JOBS = 3 有界保留）
+  job.ts                  # MessageChannel 分块 JobRunner + job.cancel 协作式取消
+  repl-store.ts           # ReplDatasetStore（Transferable 解码 + 6 项 repl.* RPC）
   compile-cache.ts
   protocol.ts             # 请求/响应/事件/CoreClient/CoreTransport
   transport.ts            # DirectTransport/DirectClient
@@ -500,15 +498,24 @@ packages/node/src/
   worker/{main,transport}.ts
   config/legacyYaml.ts
 
+packages/bench/src/
+  cli.ts                  # --runs / --warmup / --scenarios / --browser-only / --skip-browser / --compare
+  types.ts / stats.ts
+  generators/index.ts     # real / scale4 / explode / gt6-kb / gt6ce-template 确定性生成器
+  runners/{nodeMain,nodeWorker,legacyCpp,browser}.ts
+
 packages/web/src/
   main.ts
   App.vue
-  default-config.ts       # packages/node/project.jsonc?raw
-  backend/{index,types,dev,browser,browser-client,hash,memory,report,download}.ts
+  styles.css
+  env.d.ts
+  backend/{browser-client,hash,memory,repl-client}.ts
   worker/main.ts
-  rpc/client.ts
-  composables/useConsole.ts
-  components/*.vue
+  composables/useRepl.ts
+  data/sources.ts
+  samples/bundledSample.ts
+  i18n/{index,types,zh-CN,en-US,ja-JP}.ts
+  components/{EntryExplorerView,DualTrackLabView,KbBrowserView,EraAliasesView,NameExprTree,SourceDrawer}.vue
 ```
 
 导出规范：
@@ -592,30 +599,28 @@ packages/web/src/
 | dev 与生产能力不同 | 用户误以为生产能写仓库 | UI 显式显示模式与能力 |
 | 配置/产物从 core 迁到 node | 文档/脚本路径大量更新 | 阶段 4 集中迁移并 grep 校验 |
 | web 构建期读取 node 配置 | 构建路径耦合 | 作为数据依赖处理；Vite alias/`?raw`；不引入 node 运行时 |
-| 无 CI | 门禁依赖人工 | CLI `gate` 作为统一入口，后续可接 CI |
-| 浏览器空间指标不精确 | 无法跨平台比较内存 | 时间必报；内存尽力；始终报对象计数 |
+| 跨平台回归与部署 | 门禁依赖人工易漂移 | 已接入 `.github/workflows/ci.yml`（双系统 5 包全门禁）与 `.github/workflows/pages.yml`（静态 REPL 自动发布） |
+| 浏览器空间指标不精确 | 无法跨平台比较内存 | 时间必报；内存尽力；始终报对象计数；由 `@gt6tg/bench` Headless Chrome CDP 校验 0 `longtask` |
 
 ---
 
 ## 15. 验收标准
 
-1. `rush build` 全绿；core/runtime/node/web 类型检查通过。
-2. core/runtime tests 全绿，测试只验证正确性。
-3. CLI `gate` 通过：
+1. 5 包全绿：`core` / `runtime` / `node` / `bench` / `web` 的 `typecheck`、`oxlint`、`oxfmt --check` 与单测全部通过。
+2. CLI 门禁（`lint` / `parity` / `kb:validate --strict`）通过：
    - `mismatch=0`
    - `unknownMismatch=0`
    - `unknown=774`
    - `hash=db41064a4b4c34dd`
    - `roundTrip.ok=true`
-4. CLI `lint/parity/hash/perf` 均可独立运行，退出码语义正确。
-5. Node dev server：托管 `packages/web/dist`、配置读写、IO 检查、生成、单条测试、停止任务均可用；配置保存为原子写 + 备份。
-6. 浏览器生产构建：
-   - `vite build` 成功；
-   - 无 Node 运行时依赖；
-   - Worker 模式可加载默认配置、上传文件、运行、停止、下载、对比、保留最近 3 次历史。
-7. 包边界：
+3. CLI `lint/parity/hash/perf` 均可独立运行，退出码语义正确。
+4. Node dev server：托管 `packages/web/dist`、配置读写、IO 检查、生成、单条测试、停止任务均可用；配置保存为原子写 + 备份。
+5. 浏览器静态 REPL 生产构建：
+   - `vite build` 与 `vite build --mode node` 均成功，零 `naive-ui` 运行时依赖、零 `node:*` 引用；
+   - Dedicated Worker 模式支持 3 层解耦数据源（内置轻量样本 / GitHub Raw / 本地拖放 `Transferable` 零拷贝）、GT6CE `NameExpr` 三语解释、GT6 KB / Legacy 双轨 trace、Track B 三引擎对比与双向时期差异。
+6. 包边界：
    - `core`/`runtime` 无 `node:*`/fs/DOM；
    - `node` 仅 Node；
    - `web` 仅浏览器；
    - 无 `core → runtime/node/web`、`runtime → node/web`、`web → node` 的运行时依赖。
-8. 文档中的路径、命令、包名与实际仓库一致；旧 `packages/core/scripts` 与 `packages/server` 在 git 中不再存在（本地空目录可能被外部 dev 进程占用）。
+7. 文档中的路径、命令、包名与实际仓库一致；`packages/legacy/workplace/` 保持只读不被基准或构建改动。

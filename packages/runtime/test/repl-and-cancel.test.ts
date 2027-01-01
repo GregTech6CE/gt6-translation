@@ -333,7 +333,7 @@ describe('Phase 4a runtime: MessageChannel yield, cooperative cancel, MAX_RETAIN
       gt6ExplainNetherite.gt6Legacy?.eraDiff?.appliedRules.some((r) => r.protectedExcludes.includes('下界合金')),
     ).toBe(true);
 
-    // 5. repl.eraDiff（1.7.10 vs 1.20.1+ 含排除保护统计）
+    // 5. repl.eraDiff（1.7.10 <-> 1.20.1+ 双向均包含命中规则与排除保护统计）
     const eraDiff = await client.request('repl.eraDiff', {
       target: 'gt6-legacy',
       fromEra: 'mc-1.7.10',
@@ -342,6 +342,20 @@ describe('Phase 4a runtime: MessageChannel yield, cooperative cancel, MAX_RETAIN
     });
     expect(eraDiff.total).toBeGreaterThanOrEqual(2);
     expect(eraDiff.protectedCount).toBeGreaterThanOrEqual(1);
+    expect(eraDiff.items.find((i) => i.key === 'S:gt.material.Clay')?.appliedRuleIds).toContain('clay');
+
+    const reverseEraDiff = await client.request('repl.eraDiff', {
+      target: 'gt6-legacy',
+      fromEra: 'mc-1.20.1+',
+      toEra: 'mc-1.7.10',
+      enabledAddons: ['qwertech'],
+    });
+    expect(reverseEraDiff.total).toBeGreaterThanOrEqual(2);
+    expect(reverseEraDiff.protectedCount).toBeGreaterThanOrEqual(1);
+    expect(reverseEraDiff.items.find((i) => i.key === 'S:gt.material.Clay')?.appliedRuleIds).toContain('clay');
+    expect(reverseEraDiff.items.find((i) => i.key === 'S:oredict.ingotNetherite')?.protectedExcludes).toContain(
+      '下界合金',
+    );
 
     // 6. repl.kbSearch
     const kbHits = await client.request('repl.kbSearch', { query: '铁', kind: 'material' });

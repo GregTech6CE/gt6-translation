@@ -1,22 +1,7 @@
 <script setup lang="ts">
   import type { TraceStage } from '@gt6tg/core';
-  import type { ReplExplainEntryResult, ReplLegacyCompareItem, ReplLegacyCompareResult } from '@gt6tg/runtime';
-  import {
-    NAlert,
-    NButton,
-    NCard,
-    NCollapse,
-    NCollapseItem,
-    NDataTable,
-    NDescriptions,
-    NDescriptionsItem,
-    NInput,
-    NSelect,
-    NSpace,
-    NTag,
-    type DataTableColumns,
-  } from 'naive-ui';
-  import { computed, h, ref } from 'vue';
+  import type { ReplExplainEntryResult, ReplLegacyCompareResult } from '@gt6tg/runtime';
+  import { ref } from 'vue';
   import { resolveLocaleParams, useRepl } from '../composables/useRepl';
   import { useI18n } from '../i18n';
   import NameExprTree from './NameExprTree.vue';
@@ -27,22 +12,19 @@
   // Track A: GT6CE NameExpr live evaluator
   const cePrefix = ref('dust');
   const ceMaterial = ref('oak');
-  const ceHost = ref<string | null>(null);
+  const ceHost = ref('');
   const ceResult = ref<ReplExplainEntryResult | null>(null);
   const ceLoading = ref(false);
 
-  const cePrefixOptions = ['dust', 'ingot', 'plate', 'stick', 'wireFine', 'ore', 'oreSmall', 'rockGt', 'blockDust'].map(
-    (p) => ({ label: p, value: p }),
-  );
+  const cePrefixOptions = ['dust', 'ingot', 'plate', 'stick', 'wireFine', 'ore', 'oreSmall', 'rockGt', 'blockDust'];
 
-  const ceHostOptions = computed(() => [
-    { label: messages.value.lab.hostNone, value: '' },
+  const ceHostOptions = [
     { label: 'netherrack (下界岩)', value: 'netherrack' },
     { label: 'end_stone (末地石)', value: 'end_stone' },
     { label: 'gravel (沙砾)', value: 'gravel' },
     { label: 'stone_granite_black (黑花岗岩)', value: 'stone_granite_black' },
     { label: 'andesite (安山岩)', value: 'andesite' },
-  ]);
+  ];
 
   const cePresets = [
     { label: 'dust + oak (wood domain)', prefix: 'dust', material: 'oak', host: '' },
@@ -71,7 +53,6 @@
     { label: 'Fine Copper Wire (KB vs Pattern)', key: 'S:oredict.wireFineCopper', value: 'Fine Copper Wire' },
   ];
 
-  // Legacy engine micro-compare
   const compareResult = ref<ReplLegacyCompareResult | null>(null);
   const comparing = ref(false);
 
@@ -112,7 +93,7 @@
         locale: loc.locale,
         region: loc.region,
         era: state.era,
-        enabledAddons: state.enabledAddons,
+        enabledAddons: [...state.enabledAddons],
         includeLegacyPatternTrace: true,
       });
     } finally {
@@ -135,259 +116,301 @@
   function applyCePreset(preset: (typeof cePresets)[number]): void {
     cePrefix.value = preset.prefix;
     ceMaterial.value = preset.material;
-    ceHost.value = preset.host || null;
-    void runGt6ce();
+    ceHost.value = preset.host;
+    void runGt6ce().catch(() => undefined);
   }
 
   function applyGt6Preset(preset: (typeof gt6Presets)[number]): void {
     gt6Key.value = preset.key;
     gt6Value.value = preset.value;
-    void runGt6();
+    void runGt6().catch(() => undefined);
   }
 
-  function stageType(stage: TraceStage): 'default' | 'success' | 'warning' | 'error' | 'info' {
-    if (stage === 'reject') return 'error';
-    if (stage === 'lex' || stage === 'reduce' || stage === 'emit') return 'success';
-    if (stage === 'select' || stage === 'fallback') return 'warning';
-    return 'info';
+  function stageBadgeClass(stage: TraceStage): string {
+    if (stage === 'reject') return 'badge badge-error';
+    if (stage === 'lex' || stage === 'reduce' || stage === 'emit') return 'badge badge-success';
+    if (stage === 'select' || stage === 'fallback') return 'badge badge-warning';
+    return 'badge badge-info';
   }
-
-  const compareColumns = computed<DataTableColumns<ReplLegacyCompareItem>>(() => [
-    {
-      title: messages.value.lab.colEngine,
-      key: 'engine',
-      render: (row) =>
-        h('span', row.resolvedEngine !== row.engine ? `${row.engine} → ${row.resolvedEngine}` : row.engine),
-    },
-    { title: messages.value.lab.colCompileMs, key: 'compileMs', render: (row) => row.compileMs.toFixed(2) },
-    { title: messages.value.lab.colMatchMs, key: 'generateMs', render: (row) => row.generateMs.toFixed(2) },
-    { title: messages.value.lab.colTotalMs, key: 'totalMs', render: (row) => row.totalMs.toFixed(2) },
-    { title: messages.value.lab.colMatched, key: 'matchedKeys' },
-    { title: messages.value.lab.colUnknown, key: 'unknownKeys' },
-    {
-      title: messages.value.lab.colHash,
-      key: 'outputHash',
-      render: (row) => h('span', { class: 'mono' }, row.outputHash),
-    },
-    {
-      title: messages.value.lab.colParity,
-      key: 'parityWithFirst',
-      render: (row) =>
-        h(
-          NTag,
-          { size: 'tiny', type: row.parityWithFirst ? 'success' : 'error' },
-          { default: () => (row.parityWithFirst ? 'MATCH' : 'DIFF') },
-        ),
-    },
-  ]);
 </script>
 
 <template>
-  <div class="page">
-    <n-space vertical :size="16">
-      <!-- Track A: GT6CE NameExpr Live Evaluator -->
-      <n-card size="small" :title="messages.lab.gt6ceCardTitle">
-        <p class="muted card-desc">{{ messages.lab.gt6ceCardDesc }}</p>
-        <div class="toolbar">
-          <span class="muted">{{ messages.lab.presetsLabel }}:</span>
-          <n-tag
-            v-for="preset in cePresets"
-            :key="preset.label"
-            size="small"
-            class="preset"
-            @click="applyCePreset(preset)"
-          >
-            {{ preset.label }}
-          </n-tag>
+  <div class="page stack">
+    <!-- Track A: GT6CE NameExpr Live Evaluator -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">{{ messages.lab.gt6ceCardTitle }}</span>
+      </div>
+      <p class="muted card-desc">{{ messages.lab.gt6ceCardDesc }}</p>
+
+      <div class="toolbar">
+        <span class="muted">{{ messages.lab.presetsLabel }}:</span>
+        <button
+          v-for="preset in cePresets"
+          :key="preset.label"
+          type="button"
+          class="badge badge-btn"
+          @click="applyCePreset(preset)"
+        >
+          {{ preset.label }}
+        </button>
+      </div>
+
+      <div class="form-grid-3 section">
+        <div>
+          <label class="field-label" for="lab-ce-prefix">{{ messages.lab.prefixLabel }}</label>
+          <select id="lab-ce-prefix" v-model="cePrefix" class="select-input" style="width: 100%">
+            <option v-for="p in cePrefixOptions" :key="p" :value="p">{{ p }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="lab-ce-mat">{{ messages.lab.materialLabel }}</label>
+          <input
+            id="lab-ce-mat"
+            v-model="ceMaterial"
+            type="text"
+            class="text-input"
+            style="width: 100%"
+            placeholder="iron / oak / pyrite / hematite"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="lab-ce-host">{{ messages.lab.hostLabel }}</label>
+          <select id="lab-ce-host" v-model="ceHost" class="select-input" style="width: 100%">
+            <option value="">{{ messages.lab.hostNone }}</option>
+            <option v-for="h in ceHostOptions" :key="h.value" :value="h.value">{{ h.label }}</option>
+          </select>
+        </div>
+        <div>
+          <button type="button" class="btn btn-primary" :disabled="ceLoading" @click="runGt6ce">
+            {{ messages.lab.runGt6ceBtn }}
+          </button>
+        </div>
+      </div>
+
+      <template v-if="ceResult?.gt6ce">
+        <table class="kv-table section">
+          <tbody>
+            <tr v-for="cmp in ceResult.gt6ce.localeComparisons" :key="cmp.locale">
+              <th class="mono">{{ cmp.locale }}</th>
+              <td>
+                <strong>{{ cmp.value ?? '—' }}</strong>
+                <span class="badge" :class="cmp.autoDedupEnabled ? 'badge-info' : ''" style="margin-left: 6px">
+                  dedup={{ cmp.autoDedupEnabled ? 'on' : 'off' }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <NameExprTree v-if="ceResult.gt6ce.nameExprTrace" :node="ceResult.gt6ce.nameExprTrace" />
+      </template>
+    </section>
+
+    <!-- Track B vs Track A: GT6 1.7.10 Single Entry Sandbox -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">{{ messages.lab.gt6CardTitle }}</span>
+      </div>
+      <p class="muted card-desc">{{ messages.lab.gt6CardDesc }}</p>
+
+      <div class="toolbar">
+        <span class="muted">{{ messages.lab.presetsLabel }}:</span>
+        <button
+          v-for="preset in gt6Presets"
+          :key="preset.label"
+          type="button"
+          class="badge badge-btn"
+          @click="applyGt6Preset(preset)"
+        >
+          {{ preset.label }}
+        </button>
+      </div>
+
+      <div class="form-grid-3 section">
+        <div>
+          <label class="field-label" for="lab-gt6-key">{{ messages.lab.keyLabel }}</label>
+          <input
+            id="lab-gt6-key"
+            v-model="gt6Key"
+            type="text"
+            class="text-input"
+            style="width: 100%"
+            placeholder="S:oredict.ingotIron"
+          />
+        </div>
+        <div>
+          <label class="field-label" for="lab-gt6-val">{{ messages.lab.enValueLabel }}</label>
+          <input
+            id="lab-gt6-val"
+            v-model="gt6Value"
+            type="text"
+            class="text-input"
+            style="width: 100%"
+            placeholder="Iron Ingot"
+          />
+        </div>
+        <div>
+          <button type="button" class="btn btn-primary" :disabled="gt6Loading" @click="runGt6">
+            {{ messages.lab.runGt6Btn }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="gt6Result?.gt6Legacy" class="split-workbench section">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">{{ messages.lab.kbPipelineResult }}</span>
+          </div>
+          <table class="kv-table">
+            <tbody>
+              <tr>
+                <th>{{ messages.explorer.finalOutput }}</th>
+                <td>
+                  <strong>{{ gt6Result.gt6Legacy.finalValue }}</strong>
+                </td>
+              </tr>
+              <tr>
+                <th>Layer</th>
+                <td>
+                  <span class="badge badge-success">{{ gt6Result.gt6Legacy.layer }}</span>
+                </td>
+              </tr>
+              <tr>
+                <th>{{ messages.explorer.ruleIdLabel }}</th>
+                <td class="mono">{{ gt6Result.gt6Legacy.ruleId }}</td>
+              </tr>
+              <tr>
+                <th>{{ messages.explorer.entryKindLabel }}</th>
+                <td>
+                  <span class="badge" :class="gt6Result.gt6Legacy.entryKind === 'batch' ? 'badge-info' : ''">
+                    {{ gt6Result.gt6Legacy.entryKind }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="gt6Result.gt6Legacy.eraDiff" class="section muted">
+            Era ({{ gt6Result.gt6Legacy.era }}): {{ gt6Result.gt6Legacy.eraDiff.before }} →
+            <strong>{{ gt6Result.gt6Legacy.eraDiff.after }}</strong>
+          </div>
         </div>
 
-        <div class="form-grid-3 section">
-          <div>
-            <div class="field-label">{{ messages.lab.prefixLabel }}</div>
-            <n-select v-model:value="cePrefix" :options="cePrefixOptions" size="small" filterable tag />
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">{{ messages.lab.legacyPatternResult }}</span>
           </div>
-          <div>
-            <div class="field-label">{{ messages.lab.materialLabel }}</div>
-            <n-input v-model:value="ceMaterial" size="small" placeholder="iron / oak / pyrite / hematite" />
-          </div>
-          <div>
-            <div class="field-label">{{ messages.lab.hostLabel }}</div>
-            <n-select
-              :value="ceHost ?? ''"
-              :options="ceHostOptions"
-              size="small"
-              @update:value="(v) => (ceHost = v || null)"
-            />
-          </div>
-          <div>
-            <n-button type="primary" size="small" :loading="ceLoading" @click="runGt6ce">
-              {{ messages.lab.runGt6ceBtn }}
-            </n-button>
-          </div>
-        </div>
-
-        <template v-if="ceResult?.gt6ce">
-          <n-descriptions bordered :column="3" size="small" class="section">
-            <n-descriptions-item v-for="cmp in ceResult.gt6ce.localeComparisons" :key="cmp.locale" :label="cmp.locale">
-              <strong>{{ cmp.value ?? '—' }}</strong>
-              <n-tag size="tiny" style="margin-left: 6px" :type="cmp.autoDedupEnabled ? 'info' : 'default'">
-                dedup={{ cmp.autoDedupEnabled ? 'on' : 'off' }}
-              </n-tag>
-            </n-descriptions-item>
-          </n-descriptions>
-          <NameExprTree v-if="ceResult.gt6ce.nameExprTrace" :node="ceResult.gt6ce.nameExprTrace" />
-        </template>
-      </n-card>
-
-      <!-- Track B vs Track A: GT6 1.7.10 Single Entry Sandbox -->
-      <n-card size="small" :title="messages.lab.gt6CardTitle">
-        <p class="muted card-desc">{{ messages.lab.gt6CardDesc }}</p>
-        <div class="toolbar">
-          <span class="muted">{{ messages.lab.presetsLabel }}:</span>
-          <n-tag
-            v-for="preset in gt6Presets"
-            :key="preset.label"
-            size="small"
-            class="preset"
-            @click="applyGt6Preset(preset)"
-          >
-            {{ preset.label }}
-          </n-tag>
-        </div>
-
-        <div class="form-grid-3 section">
-          <div>
-            <div class="field-label">{{ messages.lab.keyLabel }}</div>
-            <n-input v-model:value="gt6Key" size="small" placeholder="S:oredict.ingotIron" />
-          </div>
-          <div>
-            <div class="field-label">{{ messages.lab.enValueLabel }}</div>
-            <n-input v-model:value="gt6Value" size="small" placeholder="Iron Ingot" />
-          </div>
-          <div>
-            <n-button type="primary" size="small" :loading="gt6Loading" @click="runGt6">
-              {{ messages.lab.runGt6Btn }}
-            </n-button>
-          </div>
-        </div>
-
-        <div v-if="gt6Result?.gt6Legacy" class="split-workbench section">
-          <n-card size="small" :title="messages.lab.kbPipelineResult">
-            <n-descriptions bordered :column="2" size="small">
-              <n-descriptions-item :label="messages.explorer.finalOutput">
-                <strong>{{ gt6Result.gt6Legacy.finalValue }}</strong>
-              </n-descriptions-item>
-              <n-descriptions-item label="Layer">
-                <n-tag size="small" type="success">{{ gt6Result.gt6Legacy.layer }}</n-tag>
-              </n-descriptions-item>
-              <n-descriptions-item :label="messages.explorer.ruleIdLabel">
-                <span class="mono">{{ gt6Result.gt6Legacy.ruleId }}</span>
-              </n-descriptions-item>
-              <n-descriptions-item :label="messages.explorer.entryKindLabel">
-                <n-tag size="small" :type="gt6Result.gt6Legacy.entryKind === 'batch' ? 'info' : 'default'">
-                  {{ gt6Result.gt6Legacy.entryKind }}
-                </n-tag>
-              </n-descriptions-item>
-            </n-descriptions>
-            <div v-if="gt6Result.gt6Legacy.eraDiff" class="section">
-              <span class="muted">
-                Era ({{ gt6Result.gt6Legacy.era }}): {{ gt6Result.gt6Legacy.eraDiff.before }} →
-                <strong>{{ gt6Result.gt6Legacy.eraDiff.after }}</strong>
+          <template v-if="gt6Result.gt6Legacy.legacyPatternTrace">
+            <div class="toolbar">
+              <span class="muted">{{ messages.lab.tokensLabel }}:</span>
+              <span
+                v-for="(tok, idx) in gt6Result.gt6Legacy.legacyPatternTrace.tokens"
+                :key="`${tok}-${idx}`"
+                class="badge mono"
+              >
+                {{ tok }}
               </span>
             </div>
-          </n-card>
-
-          <n-card size="small" :title="messages.lab.legacyPatternResult">
-            <template v-if="gt6Result.gt6Legacy.legacyPatternTrace">
-              <div class="toolbar">
-                <span class="muted">{{ messages.lab.tokensLabel }}:</span>
-                <n-tag
-                  v-for="(tok, idx) in gt6Result.gt6Legacy.legacyPatternTrace.tokens"
-                  :key="`${tok}-${idx}`"
-                  size="tiny"
-                >
-                  {{ tok }}
-                </n-tag>
-              </div>
-              <n-descriptions
-                v-if="gt6Result.gt6Legacy.legacyPatternTrace.selected"
-                bordered
-                :column="2"
-                size="small"
-                class="section"
-              >
-                <n-descriptions-item :label="messages.lab.selectedLabel">
-                  <strong>{{ gt6Result.gt6Legacy.legacyPatternTrace.selected.target }}</strong>
-                </n-descriptions-item>
-                <n-descriptions-item label="namespace">
-                  <span class="mono">{{ gt6Result.gt6Legacy.legacyPatternTrace.selected.namespace }}</span>
-                </n-descriptions-item>
-                <n-descriptions-item label="generator">
-                  {{ gt6Result.gt6Legacy.legacyPatternTrace.selected.generator }}
-                </n-descriptions-item>
-                <n-descriptions-item label="candidates">
-                  {{ gt6Result.gt6Legacy.legacyPatternTrace.candidates.length }}
-                </n-descriptions-item>
-              </n-descriptions>
-              <n-collapse>
-                <n-collapse-item
-                  :title="`${messages.lab.stepsLabel} (${gt6Result.gt6Legacy.legacyPatternTrace.steps.length})`"
-                  name="steps"
-                >
-                  <div class="trace-list">
-                    <div
-                      v-for="(step, idx) in gt6Result.gt6Legacy.legacyPatternTrace.steps"
-                      :key="idx"
-                      class="trace-step"
-                    >
-                      <div class="trace-head">
-                        <n-tag size="tiny" :type="stageType(step.stage)">{{ step.stage }}</n-tag>
-                        <span class="trace-message">{{ step.message }}</span>
-                      </div>
-                      <pre v-if="step.data" class="trace-data">{{ JSON.stringify(step.data, null, 2) }}</pre>
-                    </div>
+            <table v-if="gt6Result.gt6Legacy.legacyPatternTrace.selected" class="kv-table section">
+              <tbody>
+                <tr>
+                  <th>{{ messages.lab.selectedLabel }}</th>
+                  <td>
+                    <strong>{{ gt6Result.gt6Legacy.legacyPatternTrace.selected.target }}</strong>
+                  </td>
+                </tr>
+                <tr>
+                  <th>namespace</th>
+                  <td class="mono">{{ gt6Result.gt6Legacy.legacyPatternTrace.selected.namespace }}</td>
+                </tr>
+                <tr>
+                  <th>generator</th>
+                  <td>{{ gt6Result.gt6Legacy.legacyPatternTrace.selected.generator }}</td>
+                </tr>
+                <tr>
+                  <th>candidates</th>
+                  <td>{{ gt6Result.gt6Legacy.legacyPatternTrace.candidates.length }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <details class="details-box" open>
+              <summary>
+                {{ messages.lab.stepsLabel }} ({{ gt6Result.gt6Legacy.legacyPatternTrace.steps.length }})
+              </summary>
+              <div class="trace-list">
+                <div v-for="(step, idx) in gt6Result.gt6Legacy.legacyPatternTrace.steps" :key="idx" class="trace-step">
+                  <div class="trace-head">
+                    <span :class="stageBadgeClass(step.stage)">{{ step.stage }}</span>
+                    <span class="trace-message">{{ step.message }}</span>
                   </div>
-                </n-collapse-item>
-              </n-collapse>
-            </template>
-            <n-alert v-else type="warning" :show-icon="false">
-              {{ messages.lab.legacyConfigMissing }}
-            </n-alert>
-          </n-card>
+                  <pre v-if="step.data" class="trace-data">{{ JSON.stringify(step.data, null, 2) }}</pre>
+                </div>
+              </div>
+            </details>
+          </template>
+          <div v-else class="alert alert-warning">{{ messages.lab.legacyConfigMissing }}</div>
         </div>
-      </n-card>
+      </div>
+    </section>
 
-      <!-- In-Worker Legacy Engine Micro-Comparison -->
-      <n-card size="small" :title="messages.lab.engineCompareTitle">
-        <p class="muted card-desc">{{ messages.lab.engineCompareDesc }}</p>
-        <div class="toolbar">
-          <n-button
-            size="small"
-            type="primary"
-            :disabled="!state.summary?.gt6Legacy.hasLegacyConfig"
-            :loading="comparing"
-            @click="runEngineCompare"
-          >
-            {{ messages.lab.runCompareBtn }}
-          </n-button>
-          <span v-if="compareResult" class="muted">
-            {{ compareResult.sourceKeys }} keys · {{ compareResult.elapsedMs.toFixed(1) }} ms ·
-            <n-tag size="tiny" :type="compareResult.allOutputsIdentical ? 'success' : 'error'">
-              {{ compareResult.allOutputsIdentical ? 'ALL IDENTICAL' : 'MISMATCH' }}
-            </n-tag>
+    <!-- In-Worker Legacy Engine Micro-Comparison -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">{{ messages.lab.engineCompareTitle }}</span>
+      </div>
+      <p class="muted card-desc">{{ messages.lab.engineCompareDesc }}</p>
+      <div class="toolbar">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="!state.summary?.gt6Legacy.hasLegacyConfig || comparing"
+          @click="runEngineCompare"
+        >
+          {{ messages.lab.runCompareBtn }}
+        </button>
+        <span v-if="compareResult" class="muted">
+          {{ compareResult.sourceKeys }} keys · {{ compareResult.elapsedMs.toFixed(1) }} ms ·
+          <span class="badge" :class="compareResult.allOutputsIdentical ? 'badge-success' : 'badge-error'">
+            {{ compareResult.allOutputsIdentical ? 'ALL IDENTICAL' : 'MISMATCH' }}
           </span>
-        </div>
-        <n-alert v-if="!state.summary?.gt6Legacy.hasLegacyConfig" type="info" :show-icon="false">
-          {{ messages.lab.legacyConfigMissing }}
-        </n-alert>
-        <n-data-table
-          v-if="compareResult"
-          :columns="compareColumns"
-          :data="compareResult.runs"
-          :pagination="false"
-          size="small"
-        />
-      </n-card>
-    </n-space>
+        </span>
+      </div>
+
+      <div v-if="!state.summary?.gt6Legacy.hasLegacyConfig" class="alert alert-info">
+        {{ messages.lab.legacyConfigMissing }}
+      </div>
+
+      <div v-if="compareResult" class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ messages.lab.colEngine }}</th>
+              <th>{{ messages.lab.colCompileMs }}</th>
+              <th>{{ messages.lab.colMatchMs }}</th>
+              <th>{{ messages.lab.colTotalMs }}</th>
+              <th>{{ messages.lab.colMatched }}</th>
+              <th>{{ messages.lab.colUnknown }}</th>
+              <th>{{ messages.lab.colHash }}</th>
+              <th>{{ messages.lab.colParity }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in compareResult.runs" :key="row.engine">
+              <td>{{ row.resolvedEngine !== row.engine ? `${row.engine} → ${row.resolvedEngine}` : row.engine }}</td>
+              <td>{{ row.compileMs.toFixed(2) }}</td>
+              <td>{{ row.generateMs.toFixed(2) }}</td>
+              <td>{{ row.totalMs.toFixed(2) }}</td>
+              <td>{{ row.matchedKeys }}</td>
+              <td>{{ row.unknownKeys }}</td>
+              <td class="mono">{{ row.outputHash }}</td>
+              <td>
+                <span class="badge" :class="row.parityWithFirst ? 'badge-success' : 'badge-error'">
+                  {{ row.parityWithFirst ? 'MATCH' : 'DIFF' }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </template>

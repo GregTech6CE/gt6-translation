@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createRuntimeDispatcher, DirectClient, DirectTransport, EngineHost, type HashProvider } from '@gt6tg/runtime';
+import {
+  createRuntimeDispatcher,
+  DirectClient,
+  EngineHost,
+  type CoreMessage,
+  type CoreRequest,
+  type CoreTransport,
+  type HashProvider,
+} from '@gt6tg/runtime';
+import { BrowserWorkerTransport, toCloneable } from '../src/backend/browser-client';
 import { ReplWorkerClient } from '../src/backend/repl-client';
 import { buildBundledSamplePayload } from '../src/data/sources';
 
@@ -16,22 +25,86 @@ const testHash: HashProvider = {
   },
 };
 
-function createTestReplClient(): ReplWorkerClient {
+/**
+ * Simulates real browser Worker.postMessage using native HTML structuredClone (with transfer list),
+ * guaranteeing non-cloneable Vue Proxy objects or functions fail immediately if not unwrapped.
+ */
+function createStructuredCloneWorkerClient(): ReplWorkerClient {
   const host = new EngineHost({ hash: testHash });
   return new ReplWorkerClient({
     create() {
-      let transport: DirectTransport | null = null;
-      const dispatcher = createRuntimeDispatcher(host, (event) => transport?.emit(event));
-      transport = new DirectTransport((method, params) => dispatcher.handle(method, params));
+      const listeners = new Set<(message: CoreMessage) => void>();
+      const dispatcher = createRuntimeDispatcher(host, (event) => {
+        const clonedEvent = structuredClone(event);
+        for (const listener of listeners) listener(clonedEvent);
+      });
+
+      const transport: CoreTransport = {
+        send(request: CoreRequest, transfer?: Transferable[]) {
+          const unwrapped = toCloneable(request);
+          const cloned = structuredClone(unwrapped, transfer ? { transfer } : undefined);
+          void dispatcher
+            .handle(cloned.method, cloned.params)
+            .then((result) => {
+              const resp = structuredClone({ id: cloned.id, result });
+              for (const listener of listeners) listener(resp);
+            })
+            .catch((error: unknown) => {
+              const resp = structuredClone({
+                id: cloned.id,
+                error: { code: 'internal', message: error instanceof Error ? error.message : String(error) },
+              });
+              for (const listener of listeners) listener(resp);
+            });
+        },
+        onMessage(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+        close() {
+          listeners.clear();
+        },
+      };
+
       const client = new DirectClient(transport);
       return { client, terminate: () => client.close() };
     },
   });
 }
 
-describe('ReplWorkerClient end-to-end over DirectTransport', () => {
+describe('ReplWorkerClient & BrowserWorkerTransport (HTML structuredClone verified)', () => {
+  it('unwraps reactive Proxy arrays/objects while preserving Transferable ArrayBuffers', () => {
+    const proxyArray = new Proxy(['void-dweller'], {});
+    const rawBuf = new TextEncoder().encode('hello').buffer;
+    const proxyRequest: CoreRequest = {
+      id: 1,
+      method: 'repl.queryEntries',
+      params: new Proxy({ enabledAddons: proxyArray, rawBuf }, {}),
+    };
+
+    // Confirm raw Proxy throws DataCloneError under structuredClone
+    assert.throws(() => structuredClone(proxyRequest), /could not be cloned|DataCloneError/i);
+
+    let postedMessage: unknown;
+    let postedTransfer: Transferable[] | undefined;
+    const fakeWorker = {
+      addEventListener() {},
+      terminate() {},
+      postMessage(message: unknown, transfer?: Transferable[]) {
+        postedMessage = structuredClone(message, transfer ? { transfer } : undefined);
+        postedTransfer = transfer;
+      },
+    } as unknown as Worker;
+
+    const transport = new BrowserWorkerTransport(fakeWorker);
+    transport.send(proxyRequest, [rawBuf]);
+    assert.equal(postedTransfer?.length, 1);
+    assert.deepEqual((postedMessage as { params: { enabledAddons: string[] } }).params.enabledAddons, ['void-dweller']);
+    assert.equal((postedMessage as { params: { rawBuf: ArrayBuffer } }).params.rawBuf.byteLength, 5);
+  });
+
   it('loads bundled sample, distinguishes batch vs misc, explains GT6CE AST across zh_cn/ja_jp, and traces GT6 1.7.10', async () => {
-    const client = createTestReplClient();
+    const client = createStructuredCloneWorkerClient();
     const summary = await client.loadDataset(buildBundledSamplePayload(), true);
 
     assert.equal(summary.gt6ce.loaded, true);
@@ -41,9 +114,20 @@ describe('ReplWorkerClient end-to-end over DirectTransport', () => {
     assert.ok(summary.gt6ce.batchCount > 0);
     assert.ok(summary.gt6ce.miscCount > 0);
 
-    // 1. GT6CE batch vs misc filtering
-    const batchOnly = await client.queryEntries({ target: 'gt6ce', locale: 'zh_cn', entryKind: 'batch' });
-    const miscOnly = await client.queryEntries({ target: 'gt6ce', locale: 'zh_cn', entryKind: 'misc' });
+    // 1. GT6CE batch vs misc filtering (even with a Proxy array for enabledAddons!)
+    const proxyAddons = new Proxy([] as string[], {});
+    const batchOnly = await client.queryEntries({
+      target: 'gt6ce',
+      locale: 'zh_cn',
+      entryKind: 'batch',
+      enabledAddons: proxyAddons,
+    });
+    const miscOnly = await client.queryEntries({
+      target: 'gt6ce',
+      locale: 'zh_cn',
+      entryKind: 'misc',
+      enabledAddons: proxyAddons,
+    });
     assert.ok(batchOnly.items.length > 0 && batchOnly.items.every((item) => item.entryKind === 'batch'));
     assert.ok(miscOnly.items.length > 0 && miscOnly.items.every((item) => item.entryKind === 'misc'));
 
@@ -93,7 +177,7 @@ describe('ReplWorkerClient end-to-end over DirectTransport', () => {
       target: 'gt6-legacy',
       fromEra: 'mc-1.20.1+',
       toEra: 'mc-1.7.10',
-      enabledAddons: ['void-dweller'],
+      enabledAddons: new Proxy(['void-dweller'], {}),
     });
     assert.ok(diff.total > 0, 'mc-1.20.1+ -> mc-1.7.10 should report era differences');
 
@@ -108,8 +192,8 @@ describe('ReplWorkerClient end-to-end over DirectTransport', () => {
     client.terminate();
   });
 
-  it('supports standalone GT6CE-only mode when KB is unbound', async () => {
-    const client = createTestReplClient();
+  it('supports standalone GT6CE-only mode when KB is unbound with Transferable ArrayBuffers', async () => {
+    const client = createStructuredCloneWorkerClient();
     const enc = new TextEncoder();
     const summary = await client.loadDataset(
       {
