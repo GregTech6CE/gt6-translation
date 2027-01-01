@@ -12,6 +12,7 @@ export interface RuntimeHookEvents extends CoreHookEvents {
   };
   'job:progress': JobProgress;
   'job:finished': { jobId: string; summary: RunSummary };
+  'job:cancelled': { jobId: string };
   'job:failed': { jobId: string; message: string };
 }
 

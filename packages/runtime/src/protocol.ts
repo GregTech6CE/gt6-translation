@@ -9,6 +9,20 @@ import type {
 } from '@gt6tg/core';
 import type { CompileResult, MetricsSnapshot } from './host';
 import type { JobProgress } from './job';
+import type {
+  ReplDatasetSummary,
+  ReplEraDiffParams,
+  ReplEraDiffResult,
+  ReplExplainEntryParams,
+  ReplExplainEntryResult,
+  ReplKbSearchParams,
+  ReplKbSearchResult,
+  ReplLegacyCompareParams,
+  ReplLegacyCompareResult,
+  ReplLoadDatasetParams,
+  ReplQueryEntriesParams,
+  ReplQueryEntriesResult,
+} from './repl-store';
 import type { RunSummary } from './run-summary';
 
 export interface ConfigParseResult {
@@ -46,11 +60,20 @@ export interface TestEntryParams {
 
 export interface JobStatus {
   jobId: string;
-  state: 'idle' | 'running' | 'done' | 'error';
+  state: 'idle' | 'running' | 'done' | 'cancelled' | 'error';
   processed: number;
   total: number;
   summary?: RunSummary;
   error?: string;
+}
+
+export interface JobCancelParams {
+  jobId?: string;
+}
+
+export interface JobCancelResult {
+  cancelled: boolean;
+  jobId: string | null;
 }
 
 export interface JobExportParams {
@@ -93,11 +116,18 @@ export interface CoreMethodMap {
   };
   'engine.compile': { params: { text: string }; result: CompileResult };
   'job.start': { params: JobStartParams; result: JobStartResult };
+  'job.cancel': { params: JobCancelParams; result: JobCancelResult };
   'job.status': { params: { jobId: string }; result: JobStatus };
   'job.export': { params: JobExportParams; result: JobExportResult };
   'entry.test': { params: TestEntryParams; result: EntryTestResult };
   'result.compare': { params: CompareParams; result: CompareResult };
   'metrics.snapshot': { params: Record<string, never>; result: MetricsSnapshot };
+  'repl.loadDataset': { params: ReplLoadDatasetParams; result: ReplDatasetSummary };
+  'repl.queryEntries': { params: ReplQueryEntriesParams; result: ReplQueryEntriesResult };
+  'repl.explainEntry': { params: ReplExplainEntryParams; result: ReplExplainEntryResult };
+  'repl.eraDiff': { params: ReplEraDiffParams; result: ReplEraDiffResult };
+  'repl.kbSearch': { params: ReplKbSearchParams; result: ReplKbSearchResult };
+  'repl.legacyCompare': { params: ReplLegacyCompareParams; result: ReplLegacyCompareResult };
 }
 
 export type CoreMethodName = keyof CoreMethodMap;
@@ -125,6 +155,7 @@ export interface CoreResponse {
 export interface CoreEventMap {
   'job.progress': JobProgress;
   'job.done': { jobId: string; summary: RunSummary };
+  'job.cancelled': { jobId: string };
   'job.error': { jobId: string; message: string };
   'engine.compiled': { compileId: string; stats: CompileStats; timings: TimingReport };
 }
@@ -136,13 +167,17 @@ export type CoreEvent = {
 export type CoreMessage = CoreResponse | CoreEvent;
 
 export interface CoreTransport {
-  send(request: CoreRequest): void;
+  send(request: CoreRequest, transfer?: Transferable[]): void;
   onMessage(listener: (message: CoreMessage) => void): () => void;
   close?(): void;
 }
 
 export interface CoreClient {
-  request<M extends CoreMethodName>(method: M, params: CoreParams<M>): Promise<CoreResult<M>>;
+  request<M extends CoreMethodName>(
+    method: M,
+    params: CoreParams<M>,
+    transfer?: Transferable[],
+  ): Promise<CoreResult<M>>;
   onEvent(listener: (event: CoreEvent) => void): () => void;
   close?(): void;
 }

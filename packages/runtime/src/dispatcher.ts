@@ -12,16 +12,27 @@ import {
 import { buildArtifactTexts } from './artifacts';
 import type { EngineHost } from './host';
 import { RuntimeError } from './host';
+import { JobCancelledError } from './job';
 import type {
   CompareParams,
   CoreEvent,
   CoreEventMap,
+  JobCancelParams,
+  JobCancelResult,
   JobExportParams,
   JobStartParams,
   JobStartResult,
   JobStatus,
   TestEntryParams,
 } from './protocol';
+import type {
+  ReplEraDiffParams,
+  ReplExplainEntryParams,
+  ReplKbSearchParams,
+  ReplLegacyCompareParams,
+  ReplLoadDatasetParams,
+  ReplQueryEntriesParams,
+} from './repl-store';
 import type { RunSummary } from './run-summary';
 
 export interface RuntimeDispatcher {
@@ -29,7 +40,7 @@ export interface RuntimeDispatcher {
 }
 
 interface JobRecord {
-  state: 'running' | 'done' | 'error';
+  state: 'running' | 'done' | 'cancelled' | 'error';
   processed: number;
   total: number;
   summary?: RunSummary;
@@ -38,7 +49,7 @@ interface JobRecord {
   error?: string;
 }
 
-const MAX_RETAINED_JOBS = 1;
+export const MAX_RETAINED_JOBS = 3;
 
 /**
  * 环境无关的协议分发器：Node worker_threads 和浏览器 Worker 共用。
@@ -48,6 +59,7 @@ export function createRuntimeDispatcher(host: EngineHost, emit: (event: CoreEven
   const jobs = new Map<string, JobRecord>();
   let jobCounter = 0;
   let activeJobId: string | null = null;
+  let activeCancelFlag: { cancelled: boolean } | null = null;
 
   function pruneJobs(): void {
     while (jobs.size > MAX_RETAINED_JOBS) {
@@ -81,7 +93,9 @@ export function createRuntimeDispatcher(host: EngineHost, emit: (event: CoreEven
     const source = parseLegacyLang(params.sourceText);
     const fallback = params.fallbackText ? parseLegacyLang(params.fallbackText) : undefined;
     const jobId = `job-${Date.now().toString(36)}-${++jobCounter}`;
+    const cancelFlag = { cancelled: false };
     activeJobId = jobId;
+    activeCancelFlag = cancelFlag;
     const record: JobRecord = {
       state: 'running',
       processed: 0,
@@ -97,6 +111,7 @@ export function createRuntimeDispatcher(host: EngineHost, emit: (event: CoreEven
         sourceEntries: source.entries,
         fallbackEntries: fallback?.entries,
         scope: params.scope === 'keys' ? { kind: 'keys', keys: params.keys ?? [] } : { kind: 'all' },
+        signal: cancelFlag,
         onProgress: (progress) => {
           record.processed = progress.processed;
           record.total = progress.total;
@@ -122,13 +137,33 @@ export function createRuntimeDispatcher(host: EngineHost, emit: (event: CoreEven
         unknownKeys: [...result.unknown],
       };
     } catch (error) {
+      if (error instanceof JobCancelledError) {
+        record.state = 'cancelled';
+        record.error = error.message;
+        emitEvent('job.cancelled', { jobId });
+        throw new RuntimeError('job-cancelled', error.message);
+      }
       record.state = 'error';
       record.error = error instanceof Error ? error.message : String(error);
       emitEvent('job.error', { jobId, message: record.error });
       throw error;
     } finally {
-      if (activeJobId === jobId) activeJobId = null;
+      if (activeJobId === jobId) {
+        activeJobId = null;
+        activeCancelFlag = null;
+      }
     }
+  }
+
+  function cancelJob(params: JobCancelParams = {}): JobCancelResult {
+    if (!activeJobId || !activeCancelFlag) {
+      return { cancelled: false, jobId: null };
+    }
+    if (params.jobId && params.jobId !== activeJobId) {
+      return { cancelled: false, jobId: activeJobId };
+    }
+    activeCancelFlag.cancelled = true;
+    return { cancelled: true, jobId: activeJobId };
   }
 
   function jobStatus(jobId: string): JobStatus {
@@ -212,6 +247,8 @@ export function createRuntimeDispatcher(host: EngineHost, emit: (event: CoreEven
         }
         case 'job.start':
           return startJob(params as JobStartParams);
+        case 'job.cancel':
+          return cancelJob((params ?? {}) as JobCancelParams);
         case 'job.status':
           return jobStatus((params as { jobId: string }).jobId);
         case 'job.export':
@@ -222,6 +259,18 @@ export function createRuntimeDispatcher(host: EngineHost, emit: (event: CoreEven
           return compare(params as CompareParams);
         case 'metrics.snapshot':
           return host.metrics();
+        case 'repl.loadDataset':
+          return host.repl.loadDataset(params as ReplLoadDatasetParams);
+        case 'repl.queryEntries':
+          return host.repl.queryEntries(params as ReplQueryEntriesParams);
+        case 'repl.explainEntry':
+          return host.repl.explainEntry(params as ReplExplainEntryParams);
+        case 'repl.eraDiff':
+          return host.repl.eraDiff(params as ReplEraDiffParams);
+        case 'repl.kbSearch':
+          return host.repl.kbSearch(params as ReplKbSearchParams);
+        case 'repl.legacyCompare':
+          return host.repl.legacyCompare((params ?? {}) as ReplLegacyCompareParams);
         default:
           throw new RuntimeError('unknown-method', `未知方法：${method}`);
       }

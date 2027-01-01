@@ -14,18 +14,25 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
-    fs: {
-      // 构建期需要读取 packages/node/project.jsonc 作为默认配置。
-      allow: [resolve(import.meta.dirname, '../..')],
-    },
   },
   worker: {
     format: 'es',
   },
   build: {
-    // Naive UI 全量组件会让 main chunk 超过默认 500 kB；本地自测工具不追求拆包。
-    chunkSizeWarningLimit: 1200,
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (
+            id.includes('node_modules/naive-ui') ||
+            id.includes('node_modules/vue') ||
+            id.includes('node_modules/@vue')
+          ) {
+            return 'ui-vendor';
+          }
+          return undefined;
+        },
+      },
       onwarn(warning, warn) {
         // zod v4 的注释位置会触发 Rollup 的 INVALID_ANNOTATION；不影响产物。
         if (warning.code === 'INVALID_ANNOTATION') return;
