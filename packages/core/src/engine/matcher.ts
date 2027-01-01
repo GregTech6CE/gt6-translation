@@ -145,45 +145,53 @@ export class Matcher {
   match(key: string, value: string, options: MatchOptions = {}): MatchResult {
     const tokens = this.tokenize(value);
     const trace = options.trace;
+    const attempts = options.attempts;
     const traceMaxSteps = options.traceMaxSteps ?? options.maxSteps ?? 400;
     const maxSearchSteps = options.maxSearchSteps ?? DEFAULT_MAX_SEARCH_STEPS;
-    const addStep = (step: TraceStep) => {
-      if (trace && trace.length < traceMaxSteps) trace.push(step);
-    };
+    const addStep = trace
+      ? (step: TraceStep) => {
+          if (trace.length < traceMaxSteps) trace.push(step);
+        }
+      : undefined;
 
-    addStep({ stage: 'tokenize', message: value, data: { tokens } });
+    if (addStep) addStep({ stage: 'tokenize', message: value, data: { tokens } });
     if (tokens.length === 0 || tokens.length > MAX_TOKENS) {
-      addStep({ stage: 'reject', message: 'token 数为 0 或超过上限', data: { count: tokens.length } });
+      if (addStep) addStep({ stage: 'reject', message: 'token 数为 0 或超过上限', data: { count: tokens.length } });
       return { tokens, candidates: [], patternsTried: 0, searchSteps: 0, budgetExceeded: false };
     }
 
     const patterns = this.candidatePatterns(key, tokens);
-    addStep({
-      stage: 'namespace',
-      message: this.lastNamespace || '<root>',
-      data: { patternCount: patterns.length },
-    });
+    if (addStep) {
+      addStep({
+        stage: 'namespace',
+        message: this.lastNamespace || '<root>',
+        data: { patternCount: patterns.length },
+      });
+    }
 
     const candidates: Candidate[] = [];
     let patternsTried = 0;
     const budget = { steps: 0, max: maxSearchSteps, exceeded: false };
+    const needLabel = Boolean(addStep || attempts);
 
     for (const pattern of patterns) {
       patternsTried++;
-      const label = patternLabel(this.compiled, pattern);
-      if (options.attempts && options.attempts.length < 120) {
-        options.attempts.push({ pattern: label, accepted: false });
+      const label = needLabel ? patternLabel(this.compiled, pattern) : '';
+      if (attempts && attempts.length < 120) {
+        attempts.push({ pattern: label, accepted: false });
       }
       if (tokens.length < pattern.min || tokens.length > pattern.max) {
-        addStep({
-          stage: 'reject',
-          message: label,
-          data: { reason: 'min/max', min: pattern.min, max: pattern.max, tokens: tokens.length },
-        });
+        if (addStep) {
+          addStep({
+            stage: 'reject',
+            message: label,
+            data: { reason: 'min/max', min: pattern.min, max: pattern.max, tokens: tokens.length },
+          });
+        }
         continue;
       }
       if (pattern.last.size > 0 && !pattern.last.has(tokens.at(-1)!)) {
-        addStep({ stage: 'reject', message: label, data: { reason: 'last-token' } });
+        if (addStep) addStep({ stage: 'reject', message: label, data: { reason: 'last-token' } });
         continue;
       }
       if (pattern.required.length > 0) {
@@ -192,16 +200,16 @@ export class Matcher {
           if (tokens[index] === pattern.required[requiredIndex]) requiredIndex++;
         }
         if (requiredIndex !== pattern.required.length) {
-          addStep({ stage: 'reject', message: label, data: { reason: 'required-literal' } });
+          if (addStep) addStep({ stage: 'reject', message: label, data: { reason: 'required-literal' } });
           continue;
         }
       }
 
       const before = candidates.length;
       const beforeExceeded = budget.exceeded;
-      this.execute(pattern, tokens, key, candidates, addStep, budget);
-      if (options.attempts) {
-        const lastAttempt = options.attempts.at(-1);
+      this.execute(pattern, tokens, key, candidates, addStep, budget, label);
+      if (attempts) {
+        const lastAttempt = attempts.at(-1);
         if (lastAttempt && lastAttempt.pattern === label) {
           lastAttempt.accepted = candidates.length > before;
           if (!beforeExceeded && budget.exceeded) lastAttempt.reason = 'search-budget-exceeded';
@@ -224,24 +232,26 @@ export class Matcher {
     tokens: string[],
     key: string,
     candidates: Candidate[],
-    addStep: (step: TraceStep) => void,
+    addStep: ((step: TraceStep) => void) | undefined,
     budget: { steps: number; max: number; exceeded: boolean },
+    label: string,
   ): void {
     const ops = pattern.ops;
     const tokenCount = tokens.length;
     const stack: MatchState[] = [];
-    const label = patternLabel(this.compiled, pattern);
-    addStep({ stage: 'pattern', message: label, data: { min: pattern.min, max: pattern.max } });
+    if (addStep) addStep({ stage: 'pattern', message: label, data: { min: pattern.min, max: pattern.max } });
 
     const executeFrom = (opIndex: number, position: number, stackPointer: number, minStackPointer: number): void => {
       if (budget.exceeded) return;
       if (budget.max > 0 && ++budget.steps > budget.max) {
         budget.exceeded = true;
-        addStep({
-          stage: 'reject',
-          message: label,
-          data: { reason: 'search-budget-exceeded', maxSearchSteps: budget.max },
-        });
+        if (addStep) {
+          addStep({
+            stage: 'reject',
+            message: label,
+            data: { reason: 'search-budget-exceeded', maxSearchSteps: budget.max },
+          });
+        }
         return;
       }
       if (opIndex === ops.length) {
@@ -257,24 +267,26 @@ export class Matcher {
           combo: result.combo,
         };
         candidates.push(candidate);
-        addStep({
-          stage: 'emit',
-          message: result.target,
-          data: {
-            namespace: result.namespace,
-            generator: this.compiled.model.gens[result.generatorId]?.group,
-            generatorId: result.generatorId,
-            rule: result.rule,
-            combo: result.combo,
-          },
-        });
+        if (addStep) {
+          addStep({
+            stage: 'emit',
+            message: result.target,
+            data: {
+              namespace: result.namespace,
+              generator: this.compiled.model.gens[result.generatorId]?.group,
+              generatorId: result.generatorId,
+              rule: result.rule,
+              combo: result.combo,
+            },
+          });
+        }
         return;
       }
 
       const op = ops[opIndex]!;
       if (op.kind === 'lit') {
         if (position < tokenCount && tokens[position] === op.token) {
-          addStep({ stage: 'lit', message: op.token, data: { position } });
+          if (addStep) addStep({ stage: 'lit', message: op.token, data: { position } });
           executeFrom(opIndex + 1, position + 1, stackPointer, minStackPointer);
         }
         return;
@@ -300,21 +312,23 @@ export class Matcher {
           for (const entry of node.entries) {
             if (op.allowedGenerator !== undefined && entry.generatorId !== op.allowedGenerator) continue;
             if (entry.namespace && !key.startsWith(entry.namespace)) continue;
-            addStep({
-              stage: 'lex',
-              message: entry.terms.join(' '),
-              data: {
-                group: this.compiled.model.groupArr[entry.groupId],
-                terms: entry.terms,
-                target: entry.target,
-                namespace: entry.namespace,
-                generator: this.compiled.model.gens[entry.generatorId]?.group,
-                generatorId: entry.generatorId,
-                rule: entry.rule,
-                combo: entry.combo,
-                position,
-              },
-            });
+            if (addStep) {
+              addStep({
+                stage: 'lex',
+                message: entry.terms.join(' '),
+                data: {
+                  group: this.compiled.model.groupArr[entry.groupId],
+                  terms: entry.terms,
+                  target: entry.target,
+                  namespace: entry.namespace,
+                  generator: this.compiled.model.gens[entry.generatorId]?.group,
+                  generatorId: entry.generatorId,
+                  rule: entry.rule,
+                  combo: entry.combo,
+                  position,
+                },
+              });
+            }
             stack[stackPointer] = {
               target: entry.target,
               namespace: entry.namespace,
@@ -375,17 +389,19 @@ export class Matcher {
         rule: meta.rule,
         combo,
       };
-      addStep({
-        stage: 'reduce',
-        message: `${this.compiled.model.gens[meta.generatorId]?.group ?? '?'}:${meta.rule}`,
-        data: {
-          target,
-          namespace,
-          combo,
-          idx: result.idx,
-          slots: meta.slotOrder,
-        },
-      });
+      if (addStep) {
+        addStep({
+          stage: 'reduce',
+          message: `${this.compiled.model.gens[meta.generatorId]?.group ?? '?'}:${meta.rule}`,
+          data: {
+            target,
+            namespace,
+            combo,
+            idx: result.idx,
+            slots: meta.slotOrder,
+          },
+        });
+      }
 
       const saved = base < minStackPointer ? stack.slice(base, minStackPointer) : null;
       stack[base] = result;

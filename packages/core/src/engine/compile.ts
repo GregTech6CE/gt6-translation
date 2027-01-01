@@ -5,7 +5,20 @@ import type { Timer } from './timing';
 import { tokenize } from './tokenizer';
 
 export const MAX_TOKENS = 128;
-const MAX_PATTERNS_PER_GROUP = 50_000;
+export const MAX_PATTERNS_PER_GROUP = 50_000;
+
+/** 规则图展开超过 `MAX_PATTERNS_PER_GROUP` 时抛出的类型化异常，供 `engine: 'auto'` 精准降级至 `stream`。 */
+export class PatternLimitExceededError extends Error {
+  readonly limit: number;
+  readonly group?: string;
+
+  constructor(message: string, limit = MAX_PATTERNS_PER_GROUP, group?: string) {
+    super(message);
+    this.name = 'PatternLimitExceededError';
+    this.limit = limit;
+    this.group = group;
+  }
+}
 
 export type PatternOp =
   | { kind: 'lit'; token: string }
@@ -223,7 +236,10 @@ export function compileProject(model: GeneratorModel, lexicon: Lexicon, timer?: 
           for (const subPattern of subPatterns) {
             next.push(seq.concat(subPattern.ops));
             if (next.length > MAX_PATTERNS_PER_GROUP) {
-              throw new Error(`pattern 展开超过上限（${MAX_PATTERNS_PER_GROUP}），请检查规则图`);
+              throw new PatternLimitExceededError(
+                `pattern 展开超过上限（${MAX_PATTERNS_PER_GROUP}），请检查规则图`,
+                MAX_PATTERNS_PER_GROUP,
+              );
             }
           }
         }
@@ -256,7 +272,11 @@ export function compileProject(model: GeneratorModel, lexicon: Lexicon, timer?: 
       for (const seq of seqs) {
         add(makePattern(seq.concat([{ kind: 'reduce', meta }])));
         if (patterns.length > MAX_PATTERNS_PER_GROUP) {
-          throw new Error(`组 ${model.groupArr[groupId]} 的 pattern 展开超过上限`);
+          throw new PatternLimitExceededError(
+            `组 ${model.groupArr[groupId]} 的 pattern 展开超过上限`,
+            MAX_PATTERNS_PER_GROUP,
+            model.groupArr[groupId],
+          );
         }
       }
     }

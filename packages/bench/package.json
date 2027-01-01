@@ -1,0 +1,21 @@
+{
+  "name": "@gt6tg/bench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GregTech6 翻译引擎仓库内可复现性能基准套件（Node 主线程 / worker_threads / 可选 C++ Legacy / Browser Worker schema）。",
+  "type": "module",
+  "scripts": {
+    "build": "node ../core/node_modules/typescript/bin/tsc --noEmit",
+    "typecheck": "node ../core/node_modules/typescript/bin/tsc --noEmit",
+    "lint": "node ../core/node_modules/oxlint/bin/oxlint",
+    "format": "node ../core/node_modules/oxfmt/bin/oxfmt",
+    "format:check": "node ../core/node_modules/oxfmt/bin/oxfmt --check",
+    "test": "node ../core/node_modules/vitest/vitest.mjs run",
+    "bench": "node ../node/node_modules/tsx/dist/cli.mjs src/cli.ts",
+    "bench:quick": "node ../node/node_modules/tsx/dist/cli.mjs src/cli.ts --runs=3 --warmup=1 --out=results/latest.json",
+    "bench:compare": "node ../node/node_modules/tsx/dist/cli.mjs src/cli.ts --compare"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

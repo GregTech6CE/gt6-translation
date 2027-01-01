@@ -73,10 +73,6 @@ export function resolveLocalizedTerm(
         return { text: variant, source: 'regionVariants', fallbackToEn: false };
       }
     }
-    const fromZhCn = record.locales?.zh_cn?.canonical;
-    if (fromZhCn !== undefined && effective === 'zh_cn') {
-      return { text: fromZhCn, source: 'locales', fallbackToEn: false };
-    }
     return { text: record.zh.canonical, source: 'zh.canonical', fallbackToEn: false };
   }
 
