@@ -11,10 +11,38 @@
  */
 import { compileConfig } from '../compile-config.ts';
 import { generateFromEntries } from '../engine/apply.ts';
+import { testEntry } from '../engine/entryTest.ts';
+import { createTimer } from '../engine/timing.ts';
+import type { EntryTestResult } from '../types/api.ts';
 import type { ProjectConfigV2 } from '../types/config.ts';
 import type { LangEntry } from '../types/lang.ts';
-import { applyEraProfile, auditEraConsistency, normalizeToEraProfile, type EraAuditHit } from './era.ts';
-import type { EraProfileId, GlossaryRecord, KnowledgeBase, MaterialRecord, MojangErasConfig } from './types.ts';
+import type { TimingReport } from '../types/timing.ts';
+import {
+  applyEraProfile,
+  applyEraProfileWithTrace,
+  auditEraConsistency,
+  normalizeToEraProfile,
+  normalizeToEraProfileWithTrace,
+  type EraAuditHit,
+  type EraTransformTrace,
+} from './era.ts';
+import {
+  isChineseLocale,
+  normalizeLocaleCode,
+  resolveLocalizedDedupSuffix,
+  resolveLocalizedPattern,
+  resolveLocalizedTerm,
+} from './locale.ts';
+import type {
+  EntityRecord,
+  EntryOriginKind,
+  EraProfileId,
+  GlossaryRecord,
+  KnowledgeBase,
+  LocaleCode,
+  MaterialRecord,
+  MojangErasConfig,
+} from './types.ts';
 
 /** 1.7.10 宿岩矿石前缀兜底表（仅保留未收录于 `glossary.jsonl` 的 4 个遗留别称；其余全部直接读取 `glossary.jsonl`）。 */
 const FALLBACK_HOSTED_ORE_PATTERNS: Readonly<Record<string, string>> = {
@@ -197,10 +225,21 @@ const SYSTEMATIC_DIGIT_NUM: Readonly<Record<string, string>> = {
   e: '9',
 };
 
+export interface Gt6AddonLayer {
+  name: string;
+  entries: ReadonlyMap<string, string>;
+  /** 是否对附属冻结层执行时期归一化（默认 `true`，`written.book.*` 始终跳过）。 */
+  eraNormalize?: boolean;
+}
+
 export interface GenerateGt6Options {
   era?: EraProfileId;
+  /** 目标语种（默认 `zh_cn`；支持 `zh_tw`、`ja_jp`、`en_us` 等）。 */
+  locale?: LocaleCode;
+  /** 可选地区变体（如 `zh_tw` / `zh_hk`），优先消费 `locales[region]` 与 `zh.regionVariants[region]`。 */
+  region?: string;
   overlayMap?: ReadonlyMap<string, string>;
-  addonMaps?: ReadonlyArray<{ name: string; entries: ReadonlyMap<string, string> }>;
+  addonMaps?: ReadonlyArray<Gt6AddonLayer>;
   templateConfig?: ProjectConfigV2;
   /** 可选参考词典（如既有译文），仅在显式提供时作为未命中兜底，默认关闭。 */
   fallbackLegacyMap?: ReadonlyMap<string, string>;
@@ -223,6 +262,49 @@ export interface GenerateGt6Result {
   unknown: Set<string>;
   stats: GenerateGt6Stats;
   eraAuditHits: EraAuditHit[];
+  timings?: TimingReport;
+}
+
+export type Gt6ResolutionLayer =
+  | 'direct-kb'
+  | 'derived-kb'
+  | 'oredict-synthesis'
+  | 'legacy-pattern'
+  | 'overlay'
+  | 'addon'
+  | 'fallback'
+  | 'unknown';
+
+export interface Gt6KeyExplanation {
+  key: string;
+  rawKey: string;
+  value: string;
+  finalValue: string;
+  locale: string;
+  era: EraProfileId;
+  entryKind: EntryOriginKind;
+  layer: Gt6ResolutionLayer;
+  ruleId: string;
+  kbRecord?: {
+    kind: 'material' | 'glossary' | 'entity';
+    id: string;
+    en: string;
+    zh: string;
+    admission?: string;
+  };
+  prefixRecord?: {
+    id: string;
+    prefixName: string;
+    pattern?: string;
+    dedupSuffix?: readonly string[];
+  };
+  materialInternal?: string;
+  oreAliasRule?: string;
+  dedupApplied?: string;
+  eraDiff?: EraTransformTrace & { bypassedBook?: boolean };
+  patternTrace?: EntryTestResult;
+  addonName?: string;
+  notes: string[];
 }
 
 function stripS(key: string): string {
@@ -246,27 +328,37 @@ export function compareGt6LangKeys(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function applyEra(text: string, era: EraProfileId, eras?: MojangErasConfig): string {
-  return eras === undefined ? text : applyEraProfile(text, era, eras);
+function applyEra(text: string, era: EraProfileId, eras: MojangErasConfig | undefined, locale: string): string {
+  return eras === undefined ? text : applyEraProfile(text, era, eras, locale);
 }
 
-function normalizeEra(text: string, era: EraProfileId, eras?: MojangErasConfig): string {
-  return eras === undefined ? text : normalizeToEraProfile(text, era, eras);
+function normalizeEra(text: string, era: EraProfileId, eras: MojangErasConfig | undefined, locale: string): string {
+  return eras === undefined ? text : normalizeToEraProfile(text, era, eras, locale);
 }
 
-function applyDedup(materialZh: string, dedupSuffix?: readonly string[]): string {
-  if (!dedupSuffix || dedupSuffix.length === 0) return materialZh;
+function applyDedupWithInfo(
+  materialText: string,
+  dedupSuffix?: readonly string[],
+): { stem: string; stripped?: string } {
+  if (!dedupSuffix || dedupSuffix.length === 0) return { stem: materialText };
   for (const suffix of dedupSuffix) {
-    if (materialZh.endsWith(suffix) && materialZh.length > suffix.length) {
-      return materialZh.slice(0, -suffix.length);
+    if (materialText.endsWith(suffix) && materialText.length > suffix.length) {
+      return { stem: materialText.slice(0, -suffix.length), stripped: suffix };
     }
   }
-  return materialZh;
+  return { stem: materialText };
 }
 
-function renderPattern(patternZh: string, materialZh: string, dedupSuffix?: readonly string[]): string {
-  const stem = applyDedup(materialZh, dedupSuffix);
-  return patternZh.replaceAll('{mat}', stem);
+function renderPatternWithInfo(
+  patternText: string,
+  materialText: string,
+  dedupSuffix?: readonly string[],
+): { text: string; dedupApplied?: string } {
+  const { stem, stripped } = applyDedupWithInfo(materialText, dedupSuffix);
+  return {
+    text: patternText.replaceAll('{mat}', stem),
+    ...(stripped !== undefined ? { dedupApplied: stripped } : {}),
+  };
 }
 
 const SYSTEMATIC_ROOT_INFO: Readonly<Record<string, { digit: string; letter: string }>> = {
@@ -346,50 +438,101 @@ function resolveSystematicElementZh(matInternal: string): string | undefined {
   return undefined;
 }
 
-interface KbIndexes {
-  directGt6: Map<string, string>;
-  materialByInternal: Map<string, MaterialRecord>;
-  materialZhByInternal: Map<string, string>;
-  materialZhBySymbol: Map<string, string>;
-  materialOreAliasByInternal: Map<string, string>;
-  prefixByInternal: Map<string, GlossaryRecord>;
-  sortedPrefixNames: string[];
-  materialZhByEnLower: Map<string, string>;
+interface PrefixTrieNode {
+  children: Map<string, PrefixTrieNode>;
+  prefixName?: string;
 }
 
-function buildKbIndexes(kb: KnowledgeBase): KbIndexes {
-  const directGt6 = new Map<string, string>();
+function buildPrefixTrie(prefixNames: Iterable<string>): PrefixTrieNode {
+  const root: PrefixTrieNode = { children: new Map() };
+  for (const name of prefixNames) {
+    let node = root;
+    for (let i = 0; i < name.length; i++) {
+      const ch = name[i]!;
+      let next = node.children.get(ch);
+      if (!next) node.children.set(ch, (next = { children: new Map() }));
+      node = next;
+    }
+    node.prefixName = name;
+  }
+  return root;
+}
+
+/** O(len(prefix)) 在前缀 Trie 上查找最长且后接大写字母/数字边界的矿辞前缀。 */
+function matchOredictPrefix(rest: string, root: PrefixTrieNode): string | undefined {
+  let node: PrefixTrieNode | undefined = root;
+  let best: string | undefined;
+  for (let i = 0; i < rest.length; i++) {
+    node = node.children.get(rest[i]!);
+    if (!node) break;
+    if (node.prefixName !== undefined) {
+      const nextChar = rest.charAt(i + 1);
+      if (nextChar === '' || (nextChar >= 'A' && nextChar <= 'Z') || (nextChar >= '0' && nextChar <= '9')) {
+        best = node.prefixName;
+      }
+    }
+  }
+  return best;
+}
+
+interface DirectKbEntry {
+  text: string;
+  kind: 'material' | 'glossary' | 'entity';
+  record: MaterialRecord | GlossaryRecord | EntityRecord;
+}
+
+interface KbIndexes {
+  locale: string;
+  region?: string;
+  zhDomain: boolean;
+  directGt6: Map<string, DirectKbEntry>;
+  materialByInternal: Map<string, MaterialRecord>;
+  materialTextByInternal: Map<string, string>;
+  materialTextBySymbol: Map<string, string>;
+  materialOreAliasByInternal: Map<string, string>;
+  prefixByInternal: Map<string, GlossaryRecord>;
+  prefixTrie: PrefixTrieNode;
+  materialTextByEnLower: Map<string, string>;
+}
+
+function buildKbIndexes(kb: KnowledgeBase, localeRaw?: LocaleCode, region?: string): KbIndexes {
+  const locale = normalizeLocaleCode(region ?? localeRaw);
+  const zhDomain = isChineseLocale(locale);
+  const termOptions = { locale: localeRaw ?? 'zh_cn', ...(region ? { region } : {}) };
+
+  const directGt6 = new Map<string, DirectKbEntry>();
   const materialByInternal = new Map<string, MaterialRecord>();
-  const materialZhByInternal = new Map<string, string>();
-  const materialZhBySymbol = new Map<string, string>();
+  const materialTextByInternal = new Map<string, string>();
+  const materialTextBySymbol = new Map<string, string>();
   const materialOreAliasByInternal = new Map<string, string>();
-  const materialZhByEnLower = new Map<string, string>();
+  const materialTextByEnLower = new Map<string, string>();
 
   const fallbackElementBySymbol = new Map<string, string>();
   for (const mat of kb.materials) {
-    materialZhByEnLower.set(mat.en.canonical.toLowerCase(), mat.zh.canonical);
+    const resolvedText = resolveLocalizedTerm(mat, termOptions).text;
+    materialTextByEnLower.set(mat.en.canonical.toLowerCase(), resolvedText);
     for (const alias of mat.en.aliases ?? []) {
       const lower = alias.toLowerCase();
-      if (!materialZhByEnLower.has(lower)) materialZhByEnLower.set(lower, mat.zh.canonical);
+      if (!materialTextByEnLower.has(lower)) materialTextByEnLower.set(lower, resolvedText);
     }
     if (mat.category === 'element') {
       const sym = mat.symbol?.gt6 ?? mat.symbol?.gt6ce;
       if (sym && /^[A-Z][a-z]?$/.test(sym)) {
         // 优先正式活跃单质（避免 legacy-only 别称如 uran/columbium/gregorium 抢占 U/Nb/Tc 符号）
         const isLegacyOnly = mat.targets?.gt6ce === 'legacy-only';
-        if (!isLegacyOnly && !materialZhBySymbol.has(sym)) {
-          materialZhBySymbol.set(sym, mat.zh.canonical);
+        if (!isLegacyOnly && !materialTextBySymbol.has(sym)) {
+          materialTextBySymbol.set(sym, resolvedText);
         } else if (!fallbackElementBySymbol.has(sym)) {
-          fallbackElementBySymbol.set(sym, mat.zh.canonical);
+          fallbackElementBySymbol.set(sym, resolvedText);
         }
       }
     }
     for (const key of mat.keys.gt6 ?? []) {
-      directGt6.set(key, mat.zh.canonical);
+      directGt6.set(key, { text: resolvedText, kind: 'material', record: mat });
       if (key.startsWith('gt.material.')) {
         const internal = key.slice('gt.material.'.length);
         materialByInternal.set(internal, mat);
-        materialZhByInternal.set(internal, mat.zh.canonical);
+        materialTextByInternal.set(internal, resolvedText);
       }
     }
     // 记录 9 个显式矿物别名词槽（如 pyrite.ore -> 金、talc.ore -> 皂石）
@@ -400,7 +543,7 @@ function buildKbIndexes(kb: KnowledgeBase): KbIndexes {
           if (gt6Key.startsWith('gt.material.')) {
             const internal = gt6Key.slice('gt.material.'.length);
             if (internal.toLowerCase() === baseId) {
-              materialOreAliasByInternal.set(internal, mat.zh.canonical);
+              materialOreAliasByInternal.set(internal, resolvedText);
             }
           }
         }
@@ -410,8 +553,9 @@ function buildKbIndexes(kb: KnowledgeBase): KbIndexes {
 
   const prefixByInternal = new Map<string, GlossaryRecord>();
   for (const term of kb.glossary) {
+    const resolvedText = resolveLocalizedTerm(term, termOptions).text;
     for (const key of term.keys?.gt6 ?? []) {
-      directGt6.set(key, term.zh.canonical);
+      directGt6.set(key, { text: resolvedText, kind: 'glossary', record: term });
       if (key.startsWith('oredict.prefix.')) {
         prefixByInternal.set(key.slice('oredict.prefix.'.length), term);
       }
@@ -419,118 +563,185 @@ function buildKbIndexes(kb: KnowledgeBase): KbIndexes {
   }
 
   for (const entity of kb.entities ?? []) {
+    const resolvedText = resolveLocalizedTerm(entity, termOptions).text;
     for (const key of entity.keys.gt6 ?? []) {
       if (!directGt6.has(key)) {
-        directGt6.set(key, entity.zh.canonical);
+        directGt6.set(key, { text: resolvedText, kind: 'entity', record: entity });
       }
     }
   }
 
-  for (const [sym, zh] of fallbackElementBySymbol) {
-    if (!materialZhBySymbol.has(sym)) {
-      materialZhBySymbol.set(sym, zh);
+  for (const [sym, text] of fallbackElementBySymbol) {
+    if (!materialTextBySymbol.has(sym)) {
+      materialTextBySymbol.set(sym, text);
     }
   }
 
   const allPrefixNames = new Set<string>([...prefixByInternal.keys(), ...Object.keys(FALLBACK_HOSTED_ORE_PATTERNS)]);
-  const sortedPrefixNames = [...allPrefixNames].sort((a, b) => b.length - a.length || a.localeCompare(b));
+  const prefixTrie = buildPrefixTrie(allPrefixNames);
 
   return {
+    locale,
+    ...(region ? { region } : {}),
+    zhDomain,
     directGt6,
     materialByInternal,
-    materialZhByInternal,
-    materialZhBySymbol,
+    materialTextByInternal,
+    materialTextBySymbol,
     materialOreAliasByInternal,
     prefixByInternal,
-    sortedPrefixNames,
-    materialZhByEnLower,
+    prefixTrie,
+    materialTextByEnLower,
   };
 }
 
-function resolveMaterialNameZh(
-  matInternal: string,
-  idx: KbIndexes,
-): { zh: string; record?: MaterialRecord } | undefined {
-  const direct = idx.materialZhByInternal.get(matInternal);
+interface ResolvedMaterialResult {
+  text: string;
+  ruleId: string;
+  record?: MaterialRecord;
+}
+
+function resolveMaterialName(matInternal: string, idx: KbIndexes): ResolvedMaterialResult | undefined {
+  const direct = idx.materialTextByInternal.get(matInternal);
   if (direct !== undefined) {
-    return { zh: direct, record: idx.materialByInternal.get(matInternal) };
+    return { text: direct, ruleId: 'gt6:material-direct', record: idx.materialByInternal.get(matInternal) };
   }
   const namedIupacAlias = IUPAC_NAMED_ELEMENT_ALIASES[matInternal];
   if (namedIupacAlias !== undefined) {
-    const mapped = idx.materialZhByInternal.get(namedIupacAlias);
+    const mapped = idx.materialTextByInternal.get(namedIupacAlias);
     if (mapped !== undefined) {
-      return { zh: mapped, record: idx.materialByInternal.get(namedIupacAlias) };
+      return {
+        text: mapped,
+        ruleId: 'gt6:iupac-named-alias',
+        record: idx.materialByInternal.get(namedIupacAlias),
+      };
     }
   }
   if (matInternal === 'AntiElectron') {
-    return { zh: '正电子', record: idx.materialByInternal.get('Positron') };
+    const positron = idx.materialTextByInternal.get('Positron');
+    return {
+      text: positron ?? (idx.zhDomain ? '正电子' : 'Positron'),
+      ruleId: 'gt6:derived-anti-electron',
+      record: idx.materialByInternal.get('Positron'),
+    };
   }
   if (matInternal === 'Empty') {
-    return { zh: '空' };
+    return { text: idx.zhDomain ? '空' : 'Empty', ruleId: 'gt6:sentinel-empty' };
   }
   if (matInternal === 'NULL') {
-    return { zh: '无' };
+    return { text: idx.zhDomain ? '无' : 'NULL', ruleId: 'gt6:sentinel-null' };
   }
   // 派生族：Anti<Mat> -> 反<Mat>
   if (matInternal.startsWith('Anti') && matInternal.length > 4) {
-    const base = resolveMaterialNameZh(matInternal.slice(4), idx);
-    if (base !== undefined) return { zh: `反${base.zh}`, record: base.record };
+    const base = resolveMaterialName(matInternal.slice(4), idx);
+    if (base !== undefined) {
+      return {
+        text: idx.zhDomain ? `反${base.text}` : `Anti-${base.text}`,
+        ruleId: 'gt6:derived-anti',
+        record: base.record,
+      };
+    }
   }
   // 派生族：Any<Mat> -> 任意<Mat>
   if (matInternal.startsWith('Any') && matInternal.length > 3) {
     const rest = matInternal.slice(3);
-    if (rest === 'Phosphorus') return { zh: '任意磷' };
-    if (rest === 'CoalCarbon') return { zh: '任意碳' };
-    if (rest === 'IronSteel') return { zh: '任意钢' };
-    if (rest === 'IronOrSteel') return { zh: '任意铁' };
-    if (rest === 'TreatedWood') return { zh: '任意防腐木' };
-    const base = resolveMaterialNameZh(rest, idx);
-    if (base !== undefined) return { zh: `任意${base.zh}`, record: base.record };
+    if (idx.zhDomain) {
+      if (rest === 'Phosphorus') return { text: '任意磷', ruleId: 'gt6:derived-any' };
+      if (rest === 'CoalCarbon') return { text: '任意碳', ruleId: 'gt6:derived-any' };
+      if (rest === 'IronSteel') return { text: '任意钢', ruleId: 'gt6:derived-any' };
+      if (rest === 'IronOrSteel') return { text: '任意铁', ruleId: 'gt6:derived-any' };
+      if (rest === 'TreatedWood') return { text: '任意防腐木', ruleId: 'gt6:derived-any' };
+    }
+    const base = resolveMaterialName(rest, idx);
+    if (base !== undefined) {
+      return {
+        text: idx.zhDomain ? `任意${base.text}` : `Any ${base.text}`,
+        ruleId: 'gt6:derived-any',
+        record: base.record,
+      };
+    }
   }
   // 派生族：带质量数同位素（如 Uranium235 / Am241 -> 铀-235 / 镅-241）
   const iso = matInternal.match(/^([A-Za-z]+?)(\d{1,3})$/);
   if (iso) {
-    const base = idx.materialZhByInternal.get(iso[1]!) ?? idx.materialZhBySymbol.get(iso[1]!);
-    if (base !== undefined) return { zh: `${base}-${iso[2]!}`, record: idx.materialByInternal.get(iso[1]!) };
+    const base = idx.materialTextByInternal.get(iso[1]!) ?? idx.materialTextBySymbol.get(iso[1]!);
+    if (base !== undefined) {
+      return {
+        text: `${base}-${iso[2]!}`,
+        ruleId: 'gt6:derived-isotope',
+        record: idx.materialByInternal.get(iso[1]!),
+      };
+    }
   }
   // 派生族：系统命名元素
-  const sys = resolveSystematicElementZh(matInternal);
-  if (sys !== undefined) return { zh: sys };
+  if (idx.zhDomain) {
+    const sys = resolveSystematicElementZh(matInternal);
+    if (sys !== undefined) return { text: sys, ruleId: 'gt6:derived-systematic' };
+  }
 
   return undefined;
 }
 
-function synthesizeOredictZh(rawKey: string, enVal: string, idx: KbIndexes): string | undefined {
-  const exactOverride = OREDICT_EXACT_OVERRIDES[rawKey];
-  if (exactOverride !== undefined) return exactOverride;
+interface OredictSynthesisDetail {
+  text: string;
+  ruleId: string;
+  entryKind: EntryOriginKind;
+  prefixName?: string;
+  prefixRecord?: GlossaryRecord;
+  matInternal?: string;
+  matRecord?: MaterialRecord;
+  oreAliasRule?: string;
+  dedupApplied?: string;
+}
+
+function synthesizeOredictDetailed(rawKey: string, enVal: string, idx: KbIndexes): OredictSynthesisDetail | undefined {
+  if (idx.zhDomain) {
+    const exactOverride = OREDICT_EXACT_OVERRIDES[rawKey];
+    if (exactOverride !== undefined) {
+      return {
+        text: exactOverride,
+        ruleId: 'gt6:exact-override',
+        entryKind: 'misc',
+      };
+    }
+  }
 
   if (!rawKey.startsWith('oredict.') || rawKey.startsWith('oredict.prefix.')) return undefined;
   const rest = rawKey.slice('oredict.'.length);
 
-  let prefixName: string | undefined;
-  for (const candidate of idx.sortedPrefixNames) {
-    if (!rest.startsWith(candidate)) continue;
-    const nextChar = rest.charAt(candidate.length);
-    if (nextChar === '' || (nextChar >= 'A' && nextChar <= 'Z') || (nextChar >= '0' && nextChar <= '9')) {
-      prefixName = candidate;
-      break;
-    }
-  }
+  const prefixName = matchOredictPrefix(rest, idx.prefixTrie);
   if (prefixName === undefined) return undefined;
   const matInternal = rest.slice(prefixName.length);
   if (matInternal.length === 0) return undefined;
+
+  const term = idx.prefixByInternal.get(prefixName);
+  const makeDetail = (
+    text: string,
+    ruleId: string,
+    extra: Partial<Pick<OredictSynthesisDetail, 'matRecord' | 'oreAliasRule' | 'dedupApplied' | 'entryKind'>> = {},
+  ): OredictSynthesisDetail => ({
+    text,
+    ruleId,
+    entryKind: extra.entryKind ?? 'batch',
+    prefixName,
+    ...(term ? { prefixRecord: term } : {}),
+    matInternal,
+    ...(extra.matRecord ? { matRecord: extra.matRecord } : {}),
+    ...(extra.oreAliasRule ? { oreAliasRule: extra.oreAliasRule } : {}),
+    ...(extra.dedupApplied ? { dedupApplied: extra.dedupApplied } : {}),
+  });
 
   // 1. MT.Empty 矿石系特殊兜底（仅 Unidentified Ore 译为「未知矿石」，其余保留基底「空」）
   const isHostedOrePrefix =
     (prefixName.startsWith('ore') && prefixName !== 'oreRaw' && prefixName !== 'oreSmall') ||
     prefixName in FALLBACK_HOSTED_ORE_PATTERNS;
 
-  if (matInternal === 'Empty') {
+  if (idx.zhDomain && matInternal === 'Empty') {
     if (enVal === 'Unidentified Ore' || isHostedOrePrefix || prefixName.startsWith('ore')) {
-      return '未知矿石';
+      return makeDetail('未知矿石', 'gt6:empty-ore-unidentified');
     }
     if (enVal === 'Processed Unidentified Ore') {
-      return '处理过的未知矿石';
+      return makeDetail('处理过的未知矿石', 'gt6:empty-ore-processed');
     }
   }
 
@@ -545,44 +756,97 @@ function synthesizeOredictZh(rawKey: string, enVal: string, idx: KbIndexes): str
     prefixName === 'rockGt' ||
     prefixName.startsWith('crushed');
 
-  let effectiveMatZh: string | undefined;
-  if (isOreFamily) {
-    if (enVal.includes('Corrundum Ore')) effectiveMatZh = '刚玉';
-    else if (enVal.includes('Diamond Ore') && matInternal === 'Zirconium') effectiveMatZh = '钻石';
-    else if (enVal.includes('Fossil') && matInternal === 'Bone') effectiveMatZh = '化石';
-    else if (enVal.includes('Soapstone') && matInternal === 'Talc') effectiveMatZh = '皂石';
-    else if (enVal.includes('Gold Ore') && matInternal === 'Pyrite') effectiveMatZh = '金';
-    else if (enVal.includes('Gibbsite') && matInternal === 'AluminiumHydroxide') effectiveMatZh = '水铝矿';
-    else if (enVal.includes('Chrysotile') && matInternal === 'Asbestos') effectiveMatZh = '温石棉';
-    else if (enVal.includes('Magnesite') && matInternal === 'MagnesiumCarbonate') effectiveMatZh = '菱镁矿';
+  let effectiveMatText: string | undefined;
+  let oreAliasRule: string | undefined;
+  if (idx.zhDomain && isOreFamily) {
+    if (enVal.includes('Corrundum Ore')) {
+      effectiveMatText = '刚玉';
+      oreAliasRule = 'gt6:ore-alias-corrundum';
+    } else if (enVal.includes('Diamond Ore') && matInternal === 'Zirconium') {
+      effectiveMatText = '钻石';
+      oreAliasRule = 'gt6:ore-alias-zirconium-diamond';
+    } else if (enVal.includes('Fossil') && matInternal === 'Bone') {
+      effectiveMatText = '化石';
+      oreAliasRule = 'gt6:ore-alias-bone-fossil';
+    } else if (enVal.includes('Soapstone') && matInternal === 'Talc') {
+      effectiveMatText = '皂石';
+      oreAliasRule = 'gt6:ore-alias-talc-soapstone';
+    } else if (enVal.includes('Gold Ore') && matInternal === 'Pyrite') {
+      effectiveMatText = '金';
+      oreAliasRule = 'gt6:ore-alias-pyrite-gold';
+    } else if (enVal.includes('Gibbsite') && matInternal === 'AluminiumHydroxide') {
+      effectiveMatText = '水铝矿';
+      oreAliasRule = 'gt6:ore-alias-gibbsite';
+    } else if (enVal.includes('Chrysotile') && matInternal === 'Asbestos') {
+      effectiveMatText = '温石棉';
+      oreAliasRule = 'gt6:ore-alias-chrysotile';
+    } else if (enVal.includes('Magnesite') && matInternal === 'MagnesiumCarbonate') {
+      effectiveMatText = '菱镁矿';
+      oreAliasRule = 'gt6:ore-alias-magnesite';
+    }
   }
 
-  const resolvedMat = resolveMaterialNameZh(matInternal, idx);
-  if (effectiveMatZh === undefined) {
+  const resolvedMat = resolveMaterialName(matInternal, idx);
+  if (effectiveMatText === undefined) {
     if (resolvedMat === undefined) return undefined;
-    effectiveMatZh = resolvedMat.zh;
+    effectiveMatText = resolvedMat.text;
   }
+  const matRecord = resolvedMat?.record;
+  const isWood = matRecord?.category === 'wood';
 
-  const term = idx.prefixByInternal.get(prefixName);
-  const isWood = resolvedMat?.record?.category === 'wood';
+  // 非中文目标语种：优先用该语言在 glossary.jsonl 中声明的 pattern / canonical
+  if (!idx.zhDomain) {
+    if (!term) return undefined;
+    const locPattern = resolveLocalizedPattern(term, { locale: idx.locale, region: idx.region });
+    const locDedup = resolveLocalizedDedupSuffix(term, { locale: idx.locale, region: idx.region });
+    if (locPattern !== undefined) {
+      const rendered = renderPatternWithInfo(locPattern, effectiveMatText, locDedup);
+      return makeDetail(rendered.text, 'gt6:glossary-locale-pattern', {
+        matRecord,
+        dedupApplied: rendered.dedupApplied,
+      });
+    }
+    const locTerm = resolveLocalizedTerm(term, { locale: idx.locale, region: idx.region }).text;
+    return makeDetail(`${effectiveMatText} ${locTerm}`, 'gt6:glossary-locale-concat', { matRecord });
+  }
 
   // 3. 宿岩矿石前缀（优先读取 glossary.jsonl 裁决模板，仅对未收录遗留别称回退兜底表）
   if (isHostedOrePrefix) {
     if (enVal === 'Unidentified Ore' || enVal === 'Schrödingers Ore') {
-      return enVal === 'Schrödingers Ore' ? '薛定谔的矿石' : '未知矿石';
+      return makeDetail(
+        enVal === 'Schrödingers Ore' ? '薛定谔的矿石' : '未知矿石',
+        enVal === 'Schrödingers Ore' ? 'gt6:hosted-ore-schrodinger' : 'gt6:hosted-ore-unidentified',
+        { matRecord },
+      );
     }
-    if (enVal === 'Ancient Debris') return '远古残骸';
-    if (matInternal === 'Soulsand' && enVal === 'Soulsand') return '灵魂沙';
-    const hostedPattern = term?.pattern?.zh ?? FALLBACK_HOSTED_ORE_PATTERNS[prefixName];
+    if (enVal === 'Ancient Debris') return makeDetail('远古残骸', 'gt6:hosted-ore-ancient-debris', { matRecord });
+    if (matInternal === 'Soulsand' && enVal === 'Soulsand') {
+      return makeDetail('灵魂沙', 'gt6:hosted-ore-soulsand', { matRecord });
+    }
+    const hostedPattern =
+      (term ? resolveLocalizedPattern(term, { locale: idx.locale, region: idx.region }) : undefined) ??
+      FALLBACK_HOSTED_ORE_PATTERNS[prefixName];
     if (hostedPattern !== undefined) {
-      if (effectiveMatZh === '化石') {
-        return hostedPattern.replace('{mat}矿石', '化石');
+      if (effectiveMatText === '化石') {
+        return makeDetail(hostedPattern.replace('{mat}矿石', '化石'), 'gt6:hosted-ore-fossil', {
+          matRecord,
+          oreAliasRule,
+        });
       }
       if (BARE_HOSTED_ORE_MATERIALS.has(matInternal) && !enVal.includes('Ore')) {
-        return hostedPattern.replace('{mat}矿石', effectiveMatZh);
+        return makeDetail(hostedPattern.replace('{mat}矿石', effectiveMatText), 'gt6:hosted-ore-bare', {
+          matRecord,
+          oreAliasRule,
+        });
       }
-      const oreMatZh = enVal.includes('Native ') ? `原生${effectiveMatZh}` : effectiveMatZh;
-      return renderPattern(hostedPattern, oreMatZh, term?.dedupSuffix ?? ['矿']);
+      const oreMatZh = enVal.includes('Native ') ? `原生${effectiveMatText}` : effectiveMatText;
+      const dedup = term ? resolveLocalizedDedupSuffix(term, { locale: idx.locale, region: idx.region }) : ['矿'];
+      const rendered = renderPatternWithInfo(hostedPattern, oreMatZh, dedup ?? ['矿']);
+      return makeDetail(rendered.text, 'gt6:hosted-ore', {
+        matRecord,
+        oreAliasRule,
+        dedupApplied: rendered.dedupApplied,
+      });
     }
   }
 
@@ -600,91 +864,131 @@ function synthesizeOredictZh(rawKey: string, enVal: string, idx: KbIndexes): str
     prefixName === 'crateGt64Dust';
   if (isDustFamily || (prefixName === 'chemtube' && matInternal.startsWith('Infused'))) {
     let dustStem = DUST_SPECIAL_STEMS[matInternal];
+    let dustRuleId = 'gt6:dust-special-stem';
     if (dustStem === undefined && (isWood || enVal.endsWith(' Pulp'))) {
-      dustStem = `${effectiveMatZh}锯末`;
+      dustStem = `${effectiveMatText}锯末`;
+      dustRuleId = 'gt6:dust-wood-pulp';
     } else if (dustStem === undefined && enVal.endsWith(' Dye')) {
-      dustStem = `${effectiveMatZh}染料粉`;
+      dustStem = `${effectiveMatText}染料粉`;
+      dustRuleId = 'gt6:dust-dye';
     } else if (dustStem === undefined && DUST_BARE_MATERIALS.has(matInternal)) {
-      dustStem = effectiveMatZh;
+      dustStem = effectiveMatText;
+      dustRuleId = 'gt6:dust-bare';
     }
     if (dustStem !== undefined) {
-      if (prefixName === 'chemtube') return `${dustStem}试管`;
-      if (prefixName === 'dust') return dustStem;
-      if (prefixName === 'dustSmall') return `小堆${dustStem}`;
-      if (prefixName === 'dustTiny') return `小撮${dustStem}`;
-      if (prefixName === 'dustDiv72') return `1/72份${dustStem}`;
-      if (prefixName === 'blockDust') return `${dustStem}块`;
-      if (prefixName === 'crateGtDust') return `${dustStem}小板条箱`;
-      if (prefixName === 'crateGt64Dust') return `${dustStem}板条箱`;
+      if (prefixName === 'chemtube') return makeDetail(`${dustStem}试管`, dustRuleId, { matRecord });
+      if (prefixName === 'dust') return makeDetail(dustStem, dustRuleId, { matRecord });
+      if (prefixName === 'dustSmall') return makeDetail(`小堆${dustStem}`, dustRuleId, { matRecord });
+      if (prefixName === 'dustTiny') return makeDetail(`小撮${dustStem}`, dustRuleId, { matRecord });
+      if (prefixName === 'dustDiv72') return makeDetail(`1/72份${dustStem}`, dustRuleId, { matRecord });
+      if (prefixName === 'blockDust') return makeDetail(`${dustStem}块`, dustRuleId, { matRecord });
+      if (prefixName === 'crateGtDust') return makeDetail(`${dustStem}小板条箱`, dustRuleId, { matRecord });
+      if (prefixName === 'crateGt64Dust') return makeDetail(`${dustStem}板条箱`, dustRuleId, { matRecord });
     }
   }
 
   // 4b. 木材木棍/板特化（对齐 GT6CE）
   if (isWood) {
-    if (prefixName === 'plate') return `${effectiveMatZh}板`;
-    if (prefixName === 'stick') return `${effectiveMatZh}棍`;
-    if (prefixName === 'stickLong') return `长${effectiveMatZh}棍`;
+    if (prefixName === 'plate') return makeDetail(`${effectiveMatText}板`, 'gt6:wood-form', { matRecord });
+    if (prefixName === 'stick') return makeDetail(`${effectiveMatText}棍`, 'gt6:wood-form', { matRecord });
+    if (prefixName === 'stickLong') return makeDetail(`长${effectiveMatText}棍`, 'gt6:wood-form', { matRecord });
   }
 
   // 4c. 橡胶片全族（Rubber Sheet）
   if (matInternal === 'Rubber' && enVal.includes('Rubber Sheet')) {
-    if (prefixName === 'plate') return '橡胶片';
-    if (prefixName === 'plateDouble') return '双重橡胶片';
-    if (prefixName === 'plateTriple') return '三重橡胶片';
-    if (prefixName === 'plateQuadruple') return '四重橡胶片';
-    if (prefixName === 'plateQuintuple') return '五重橡胶片';
-    if (prefixName === 'plateDense') return '致密橡胶片';
-    if (prefixName === 'plateCurved') return '弯曲橡胶片';
-    if (prefixName === 'plateTiny') return '小块橡胶片';
-    if (prefixName === 'blockPlate') return '橡胶片块';
-    if (prefixName === 'crateGtPlate') return '橡胶片小板条箱';
-    if (prefixName === 'crateGt64Plate') return '橡胶片板条箱';
+    if (prefixName === 'plate') return makeDetail('橡胶片', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'plateDouble') return makeDetail('双重橡胶片', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'plateTriple') return makeDetail('三重橡胶片', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'plateQuadruple') return makeDetail('四重橡胶片', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'plateQuintuple') return makeDetail('五重橡胶片', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'plateDense') return makeDetail('致密橡胶片', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'plateCurved') return makeDetail('弯曲橡胶片', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'plateTiny') return makeDetail('小块橡胶片', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'blockPlate') return makeDetail('橡胶片块', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'crateGtPlate') return makeDetail('橡胶片小板条箱', 'gt6:rubber-sheet', { matRecord });
+    if (prefixName === 'crateGt64Plate') return makeDetail('橡胶片板条箱', 'gt6:rubber-sheet', { matRecord });
   }
 
   // 4d. 食品条块/板条箱（Cheese / Chocolate / Tofu Bar）
   if (BAR_INGOT_MATERIALS.has(matInternal)) {
-    if (prefixName === 'blockIngot') return `${effectiveMatZh}条块`;
-    if (prefixName === 'crateGtIngot') return `${effectiveMatZh}条小板条箱`;
-    if (prefixName === 'crateGt64Ingot') return `${effectiveMatZh}条板条箱`;
+    if (prefixName === 'blockIngot') return makeDetail(`${effectiveMatText}条块`, 'gt6:food-bar', { matRecord });
+    if (prefixName === 'crateGtIngot') {
+      return makeDetail(`${effectiveMatText}条小板条箱`, 'gt6:food-bar', { matRecord });
+    }
+    if (prefixName === 'crateGt64Ingot')
+      return makeDetail(`${effectiveMatText}条板条箱`, 'gt6:food-bar', { matRecord });
   }
 
   // 4e. 石料碎石（Pebbles）/ 玻璃渣（Glass Shards）与染色纤维（String）
   if (prefixName === 'scrapGt') {
-    if (enVal === 'Glass Shards') return '玻璃渣';
-    if (enVal.endsWith('Pebbles')) return `${effectiveMatZh}碎石`;
+    if (enVal === 'Glass Shards') return makeDetail('玻璃渣', 'gt6:scrap-glass-shards', { matRecord });
+    if (enVal.endsWith('Pebbles')) return makeDetail(`${effectiveMatText}碎石`, 'gt6:scrap-pebbles', { matRecord });
   }
   if (prefixName === 'plantGtFiber' && enVal.endsWith('String')) {
-    return `${effectiveMatZh}纤维`;
+    return makeDetail(`${effectiveMatText}纤维`, 'gt6:plant-fiber-string', { matRecord });
   }
 
   // 4f. 地表岩石：STONE 岩石不含「含」字（#66 #P1-26），bearing Rock 保留「含」及「原生」
   if (prefixName === 'rockGt') {
     if (!enVal.includes('bearing Rock') && enVal.endsWith(' Rock')) {
-      return `${applyDedup(effectiveMatZh, ['岩石'])}岩石`;
+      const { stem, stripped } = applyDedupWithInfo(effectiveMatText, ['岩石']);
+      return makeDetail(`${stem}岩石`, 'gt6:rock-stone-bare', {
+        matRecord,
+        oreAliasRule,
+        dedupApplied: stripped,
+      });
     }
-    const rockMatZh = enVal.includes('Native ') ? `原生${effectiveMatZh}` : effectiveMatZh;
-    return renderPattern(term.pattern?.zh ?? '含{mat}岩石', rockMatZh, term.dedupSuffix);
+    const rockMatZh = enVal.includes('Native ') ? `原生${effectiveMatText}` : effectiveMatText;
+    const rockPattern = resolveLocalizedPattern(term, { locale: idx.locale, region: idx.region }) ?? '含{mat}岩石';
+    const rockDedup = resolveLocalizedDedupSuffix(term, { locale: idx.locale, region: idx.region });
+    const rendered = renderPatternWithInfo(rockPattern, rockMatZh, rockDedup);
+    return makeDetail(rendered.text, 'gt6:rock-bearing', {
+      matRecord,
+      oreAliasRule,
+      dedupApplied: rendered.dedupApplied,
+    });
   }
 
   // 4g. 贫瘠化石 / 粗矿原矿特例
-  if (prefixName === 'oreSmall' && effectiveMatZh === '化石') {
-    return '贫瘠化石';
+  if (prefixName === 'oreSmall' && effectiveMatText === '化石') {
+    return makeDetail('贫瘠化石', 'gt6:ore-small-fossil', { matRecord, oreAliasRule });
   }
   if (prefixName === 'oreRaw') {
-    if (enVal.startsWith('Big Chunks of Ancient Debris')) return '大块远古残骸';
-    if (enVal.includes('Native ')) return `粗原生${applyDedup(effectiveMatZh, ['矿'])}`;
-    return `粗${effectiveMatZh}`;
+    if (enVal.startsWith('Big Chunks of Ancient Debris')) {
+      return makeDetail('大块远古残骸', 'gt6:ore-raw-ancient-debris', { matRecord });
+    }
+    if (enVal.includes('Native ')) {
+      const { stem, stripped } = applyDedupWithInfo(effectiveMatText, ['矿']);
+      return makeDetail(`粗原生${stem}`, 'gt6:ore-raw-native', {
+        matRecord,
+        oreAliasRule,
+        dedupApplied: stripped,
+      });
+    }
+    return makeDetail(`粗${effectiveMatText}`, 'gt6:ore-raw', { matRecord, oreAliasRule });
   }
-  if (effectiveMatZh === '化石') {
-    if (prefixName === 'blockRaw') return '化石块';
-    if (prefixName === 'crateGtRaw') return '化石小板条箱';
-    if (prefixName === 'crateGt64Raw') return '化石板条箱';
+  if (effectiveMatText === '化石') {
+    if (prefixName === 'blockRaw') return makeDetail('化石块', 'gt6:fossil-raw-block', { matRecord, oreAliasRule });
+    if (prefixName === 'crateGtRaw') {
+      return makeDetail('化石小板条箱', 'gt6:fossil-raw-block', { matRecord, oreAliasRule });
+    }
+    if (prefixName === 'crateGt64Raw') {
+      return makeDetail('化石板条箱', 'gt6:fossil-raw-block', { matRecord, oreAliasRule });
+    }
   }
 
-  if (term.pattern?.zh) {
-    return renderPattern(term.pattern.zh, effectiveMatZh, term.dedupSuffix);
+  const pattern = resolveLocalizedPattern(term, { locale: idx.locale, region: idx.region });
+  const dedup = resolveLocalizedDedupSuffix(term, { locale: idx.locale, region: idx.region });
+  if (pattern !== undefined) {
+    const rendered = renderPatternWithInfo(pattern, effectiveMatText, dedup);
+    return makeDetail(rendered.text, 'gt6:glossary-pattern', {
+      matRecord,
+      oreAliasRule,
+      dedupApplied: rendered.dedupApplied,
+    });
   }
-  return `${effectiveMatZh}${term.zh.canonical}`;
+  const termText = resolveLocalizedTerm(term, { locale: idx.locale, region: idx.region }).text;
+  return makeDetail(`${effectiveMatText}${termText}`, 'gt6:glossary-concat', { matRecord, oreAliasRule });
 }
 
 /** 将知识库最新材料规范名注入 `project.jsonc` 副本的词典组，消除 1.7.10 模板里的历史旧材料名漂移。 */
@@ -707,9 +1011,9 @@ function injectKbMaterialsIntoTemplateConfig(baseConfig: ProjectConfigV2, idx: K
     if (!generator.group || !materialGroupNames.has(generator.group) || !generator.dict) continue;
     for (const [enKey, oldVal] of Object.entries(generator.dict)) {
       if (typeof oldVal !== 'string') continue;
-      const kbZh = idx.materialZhByEnLower.get(enKey.toLowerCase());
-      if (kbZh !== undefined && kbZh !== oldVal) {
-        generator.dict[enKey] = kbZh;
+      const kbText = idx.materialTextByEnLower.get(enKey.toLowerCase());
+      if (kbText !== undefined && kbText !== oldVal) {
+        generator.dict[enKey] = kbText;
       }
     }
   }
@@ -717,19 +1021,23 @@ function injectKbMaterialsIntoTemplateConfig(baseConfig: ProjectConfigV2, idx: K
 }
 
 /**
- * 知识库驱动生成 GT6（1.7.10）中文语言表。
+ * 知识库驱动生成 GT6（1.7.10）多时期/多语种语言表。
  */
 export function generateGt6Lang(
   knowledgeBase: KnowledgeBase,
   sourceEntries: readonly LangEntry[],
   options: GenerateGt6Options = {},
 ): GenerateGt6Result {
+  const timer = createTimer('generateGt6');
   const era: EraProfileId = options.era ?? 'mc-1.7.10';
+  const locale = normalizeLocaleCode(options.region ?? options.locale);
   const eras = knowledgeBase.mojangEras;
-  const idx = buildKbIndexes(knowledgeBase);
+  const idx = buildKbIndexes(knowledgeBase, options.locale, options.region);
+  timer.mark('index');
 
   const output = new Map<string, string>();
   const unresolved: LangEntry[] = [];
+  const auditAddonKeys: string[] = [];
 
   let directKb = 0;
   let oredictSynthesized = 0;
@@ -742,7 +1050,7 @@ export function generateGt6Lang(
     if (entry.value === '') {
       const fromOverlay = options.overlayMap?.get(entry.key) ?? options.overlayMap?.get(rawKey);
       if (fromOverlay !== undefined && fromOverlay !== '') {
-        output.set(entry.key, normalizeEra(fromOverlay, era, eras));
+        output.set(entry.key, normalizeEra(fromOverlay, era, eras, locale));
       } else {
         output.set(entry.key, '');
       }
@@ -751,7 +1059,7 @@ export function generateGt6Lang(
     }
     const direct = idx.directGt6.get(rawKey);
     if (direct !== undefined) {
-      let resolvedDirect = applyEra(direct, era, eras);
+      let resolvedDirect = applyEra(direct.text, era, eras, locale);
       if (entry.value.endsWith(': ') && !resolvedDirect.endsWith(': ') && !resolvedDirect.endsWith(':')) {
         resolvedDirect = `${resolvedDirect}: `;
       }
@@ -763,25 +1071,29 @@ export function generateGt6Lang(
     if (rawKey.startsWith('itemGroup.')) {
       const prefixTerm = idx.prefixByInternal.get(rawKey.slice('itemGroup.'.length));
       if (prefixTerm !== undefined) {
-        output.set(entry.key, applyEra(prefixTerm.zh.canonical, era, eras));
+        const prefixText = resolveLocalizedTerm(prefixTerm, {
+          locale: options.locale ?? 'zh_cn',
+          region: options.region,
+        }).text;
+        output.set(entry.key, applyEra(prefixText, era, eras, locale));
         directKb++;
         continue;
       }
     }
 
     if (rawKey.startsWith('gt.material.')) {
-      const derivedMat = resolveMaterialNameZh(rawKey.slice('gt.material.'.length), idx);
+      const derivedMat = resolveMaterialName(rawKey.slice('gt.material.'.length), idx);
       if (derivedMat !== undefined) {
-        output.set(entry.key, applyEra(derivedMat.zh, era, eras));
+        output.set(entry.key, applyEra(derivedMat.text, era, eras, locale));
         directKb++;
         continue;
       }
     }
 
     if (rawKey.startsWith('oredict.')) {
-      const synth = synthesizeOredictZh(rawKey, entry.value, idx);
+      const synth = synthesizeOredictDetailed(rawKey, entry.value, idx);
       if (synth !== undefined) {
-        output.set(entry.key, applyEra(synth, era, eras));
+        output.set(entry.key, applyEra(synth.text, era, eras, locale));
         oredictSynthesized++;
         continue;
       }
@@ -789,10 +1101,11 @@ export function generateGt6Lang(
 
     unresolved.push(entry);
   }
+  timer.mark('pass12');
 
   // Pass 3: KB-augmented structural templates for remaining non-oredict templated keys
   const stillUnresolved: LangEntry[] = [];
-  if (unresolved.length > 0 && options.templateConfig !== undefined) {
+  if (unresolved.length > 0 && options.templateConfig !== undefined && idx.zhDomain) {
     const augmented = injectKbMaterialsIntoTemplateConfig(options.templateConfig, idx);
     const compiled = compileConfig(augmented);
     const templateRes = generateFromEntries(compiled, unresolved, []);
@@ -800,7 +1113,7 @@ export function generateGt6Lang(
       if (!templateRes.unknown.has(entry.key)) {
         const val = templateRes.output.get(entry.key);
         if (val !== undefined) {
-          output.set(entry.key, normalizeEra(val, era, eras));
+          output.set(entry.key, normalizeEra(val, era, eras, locale));
           templateMatched++;
           continue;
         }
@@ -810,6 +1123,7 @@ export function generateGt6Lang(
   } else {
     stillUnresolved.push(...unresolved);
   }
+  timer.mark('pass3');
 
   // Pass 4: 1.7.10 overlay (tooltips, drinks, lang, books) + optional fallback
   const unknown = new Set<string>();
@@ -819,7 +1133,7 @@ export function generateGt6Lang(
     const fromOverlay = overlayMap?.get(entry.key) ?? overlayMap?.get(rawKey);
     if (fromOverlay !== undefined) {
       // written.book.* 书页按原文保留，其余走双向时期档位归一化
-      const finalVal = rawKey.startsWith('written.book.') ? fromOverlay : normalizeEra(fromOverlay, era, eras);
+      const finalVal = rawKey.startsWith('written.book.') ? fromOverlay : normalizeEra(fromOverlay, era, eras, locale);
       output.set(entry.key, finalVal);
       overlayMatched++;
       continue;
@@ -827,7 +1141,7 @@ export function generateGt6Lang(
 
     const fromLegacy = options.fallbackLegacyMap?.get(entry.key) ?? options.fallbackLegacyMap?.get(rawKey);
     if (fromLegacy !== undefined) {
-      output.set(entry.key, normalizeEra(fromLegacy, era, eras));
+      output.set(entry.key, normalizeEra(fromLegacy, era, eras, locale));
       overlayMatched++;
       continue;
     }
@@ -836,32 +1150,40 @@ export function generateGt6Lang(
     unknown.add(entry.key);
   }
 
-  // Pass 4b: 附加 overlay 中仅在安装特定第三方 mod 时由 GT6 本体注册的条件兼容键（如 BC 触发器、GC/EP 矿石元块、暮色战利品表）
+  // Pass 4b: 附加 overlay 中仅在安装特定第三方 mod 时由 GT6 本体注册的条件兼容键
   if (overlayMap !== undefined) {
     for (const [overlayKey, overlayVal] of overlayMap) {
       const normalizedKey = overlayKey.startsWith('S:') ? overlayKey : `S:${overlayKey}`;
       if (!output.has(normalizedKey)) {
         const rawKey = stripS(normalizedKey);
-        const finalVal = rawKey.startsWith('written.book.') ? overlayVal : normalizeEra(overlayVal, era, eras);
+        const finalVal = rawKey.startsWith('written.book.') ? overlayVal : normalizeEra(overlayVal, era, eras, locale);
         output.set(normalizedKey, finalVal);
         overlayMatched++;
       }
     }
   }
 
-  // Pass 5: Optional frozen third-party addon overlays (GT6 core keys always win)
+  // Pass 5: Optional frozen third-party addon overlays (GT6 core keys always win; era-normalized by default)
   let addonAppended = 0;
   for (const addon of options.addonMaps ?? []) {
+    const shouldNormalize = addon.eraNormalize !== false;
     for (const [addonKey, addonVal] of addon.entries) {
       const normalizedKey = addonKey.startsWith('S:') ? addonKey : `S:${addonKey}`;
       if (!output.has(normalizedKey)) {
-        output.set(normalizedKey, addonVal);
+        const rawKey = stripS(normalizedKey);
+        const finalVal =
+          shouldNormalize && !rawKey.startsWith('written.book.') ? normalizeEra(addonVal, era, eras, locale) : addonVal;
+        output.set(normalizedKey, finalVal);
+        if (shouldNormalize && !rawKey.startsWith('written.book.')) {
+          auditAddonKeys.push(normalizedKey);
+        }
         addonAppended++;
       }
     }
   }
+  timer.mark('pass45');
 
-  // Audit era consistency on non-book, non-unknown core entries
+  // Audit era consistency on non-book, non-unknown core + era-normalized addon entries
   let eraAuditHits: EraAuditHit[] = [];
   if (eras !== undefined) {
     const auditTarget: Record<string, string> = {};
@@ -872,13 +1194,19 @@ export function generateGt6Lang(
       const val = output.get(entry.key);
       if (val !== undefined) auditTarget[rawKey] = val;
     }
-    eraAuditHits = auditEraConsistency(auditTarget, era, eras);
+    for (const addonKey of auditAddonKeys) {
+      const val = output.get(addonKey);
+      if (val !== undefined) auditTarget[stripS(addonKey)] = val;
+    }
+    eraAuditHits = auditEraConsistency(auditTarget, era, eras, locale);
   }
+  timer.mark('eraAudit');
 
   const sortedOutput = new Map<string, string>(
     [...output.entries()].sort(([keyA], [keyB]) => compareGt6LangKeys(keyA, keyB)),
   );
   const sortedUnknown = new Set<string>([...unknown].sort(compareGt6LangKeys));
+  timer.mark('sort');
 
   return {
     output: sortedOutput,
@@ -895,5 +1223,310 @@ export function generateGt6Lang(
       eraAuditViolations: eraAuditHits.length,
     },
     eraAuditHits,
+    timings: timer.finish(),
+  };
+}
+
+function toKbRecordSummary(
+  kind: 'material' | 'glossary' | 'entity',
+  record: MaterialRecord | GlossaryRecord | EntityRecord,
+): Gt6KeyExplanation['kbRecord'] {
+  return {
+    kind,
+    id: record.id,
+    en: record.en.canonical,
+    zh: record.zh.canonical,
+    ...('admission' in record ? { admission: record.admission } : {}),
+  };
+}
+
+/**
+ * 解释单条 GT6 1.7.10 语言键在知识库 4 层优先级 + 时期档位 + 附属层下的完整译文来源。
+ */
+export function explainGt6Key(
+  knowledgeBase: KnowledgeBase,
+  key: string,
+  value: string,
+  options: GenerateGt6Options = {},
+): Gt6KeyExplanation {
+  const era: EraProfileId = options.era ?? 'mc-1.7.10';
+  const locale = normalizeLocaleCode(options.region ?? options.locale);
+  const eras = knowledgeBase.mojangEras;
+  const idx = buildKbIndexes(knowledgeBase, options.locale, options.region);
+  const rawKey = stripS(key);
+  const notes: string[] = [];
+
+  const traceApplyEra = (text: string): { finalValue: string; eraDiff?: Gt6KeyExplanation['eraDiff'] } => {
+    if (!eras) return { finalValue: text };
+    const diff = applyEraProfileWithTrace(text, era, eras, locale);
+    return { finalValue: diff.after, eraDiff: diff };
+  };
+  const traceNormalizeEra = (
+    text: string,
+    bypassBook: boolean,
+  ): { finalValue: string; eraDiff?: Gt6KeyExplanation['eraDiff'] } => {
+    if (!eras) return { finalValue: text };
+    if (bypassBook) {
+      return {
+        finalValue: text,
+        eraDiff: { before: text, after: text, era, skippedForLocale: false, appliedRules: [], bypassedBook: true },
+      };
+    }
+    const diff = normalizeToEraProfileWithTrace(text, era, eras, locale);
+    return { finalValue: diff.after, eraDiff: diff };
+  };
+
+  // 空英文值特殊路径
+  if (value === '') {
+    const fromOverlay = options.overlayMap?.get(key) ?? options.overlayMap?.get(rawKey);
+    if (fromOverlay !== undefined && fromOverlay !== '') {
+      const { finalValue, eraDiff } = traceNormalizeEra(fromOverlay, rawKey.startsWith('written.book.'));
+      notes.push('英文源值为空，从 overlay.lang 恢复中文提示。');
+      return {
+        key,
+        rawKey,
+        value,
+        finalValue,
+        locale,
+        era,
+        entryKind: 'misc',
+        layer: 'overlay',
+        ruleId: 'gt6:overlay-empty-source-restore',
+        ...(eraDiff ? { eraDiff } : {}),
+        notes,
+      };
+    }
+    return {
+      key,
+      rawKey,
+      value,
+      finalValue: '',
+      locale,
+      era,
+      entryKind: 'misc',
+      layer: 'overlay',
+      ruleId: 'gt6:empty-value',
+      notes: ['英文源值为空，保持空字符串输出。'],
+    };
+  }
+
+  // Pass 1: Direct KB
+  const direct = idx.directGt6.get(rawKey);
+  if (direct !== undefined) {
+    const { finalValue: eraVal, eraDiff } = traceApplyEra(direct.text);
+    let finalValue = eraVal;
+    if (value.endsWith(': ') && !finalValue.endsWith(': ') && !finalValue.endsWith(':')) {
+      finalValue = `${finalValue}: `;
+      notes.push('保留英文原值尾随冒号空格 ": "。');
+    }
+    const entryKind: EntryOriginKind = direct.kind === 'entity' ? 'misc' : 'batch';
+    return {
+      key,
+      rawKey,
+      value,
+      finalValue,
+      locale,
+      era,
+      entryKind,
+      layer: 'direct-kb',
+      ruleId: `gt6:direct-kb-${direct.kind}`,
+      kbRecord: toKbRecordSummary(direct.kind, direct.record),
+      ...(eraDiff ? { eraDiff } : {}),
+      notes,
+    };
+  }
+
+  if (rawKey.startsWith('itemGroup.')) {
+    const prefixName = rawKey.slice('itemGroup.'.length);
+    const prefixTerm = idx.prefixByInternal.get(prefixName);
+    if (prefixTerm !== undefined) {
+      const prefixText = resolveLocalizedTerm(prefixTerm, {
+        locale: options.locale ?? 'zh_cn',
+        region: options.region,
+      }).text;
+      const { finalValue, eraDiff } = traceApplyEra(prefixText);
+      return {
+        key,
+        rawKey,
+        value,
+        finalValue,
+        locale,
+        era,
+        entryKind: 'batch',
+        layer: 'direct-kb',
+        ruleId: 'gt6:item-group-prefix',
+        kbRecord: toKbRecordSummary('glossary', prefixTerm),
+        prefixRecord: {
+          id: prefixTerm.id,
+          prefixName,
+          pattern: resolveLocalizedPattern(prefixTerm, { locale, region: options.region }),
+          dedupSuffix: resolveLocalizedDedupSuffix(prefixTerm, { locale, region: options.region }),
+        },
+        ...(eraDiff ? { eraDiff } : {}),
+        notes,
+      };
+    }
+  }
+
+  if (rawKey.startsWith('gt.material.')) {
+    const matInternal = rawKey.slice('gt.material.'.length);
+    const derivedMat = resolveMaterialName(matInternal, idx);
+    if (derivedMat !== undefined) {
+      const { finalValue, eraDiff } = traceApplyEra(derivedMat.text);
+      return {
+        key,
+        rawKey,
+        value,
+        finalValue,
+        locale,
+        era,
+        entryKind: 'batch',
+        layer: 'derived-kb',
+        ruleId: derivedMat.ruleId,
+        materialInternal: matInternal,
+        ...(derivedMat.record ? { kbRecord: toKbRecordSummary('material', derivedMat.record) } : {}),
+        ...(eraDiff ? { eraDiff } : {}),
+        notes,
+      };
+    }
+  }
+
+  // Pass 2: Declarative Oredict synthesis
+  if (rawKey.startsWith('oredict.')) {
+    const synth = synthesizeOredictDetailed(rawKey, value, idx);
+    if (synth !== undefined) {
+      const { finalValue, eraDiff } = traceApplyEra(synth.text);
+      return {
+        key,
+        rawKey,
+        value,
+        finalValue,
+        locale,
+        era,
+        entryKind: synth.entryKind,
+        layer: 'oredict-synthesis',
+        ruleId: synth.ruleId,
+        ...(synth.matRecord ? { kbRecord: toKbRecordSummary('material', synth.matRecord) } : {}),
+        ...(synth.prefixRecord && synth.prefixName
+          ? {
+              prefixRecord: {
+                id: synth.prefixRecord.id,
+                prefixName: synth.prefixName,
+                pattern: resolveLocalizedPattern(synth.prefixRecord, { locale, region: options.region }),
+                dedupSuffix: resolveLocalizedDedupSuffix(synth.prefixRecord, { locale, region: options.region }),
+              },
+            }
+          : {}),
+        ...(synth.matInternal ? { materialInternal: synth.matInternal } : {}),
+        ...(synth.oreAliasRule ? { oreAliasRule: synth.oreAliasRule } : {}),
+        ...(synth.dedupApplied ? { dedupApplied: synth.dedupApplied } : {}),
+        ...(eraDiff ? { eraDiff } : {}),
+        notes,
+      };
+    }
+  }
+
+  // Pass 3: Legacy Pattern template match (KB-injected)
+  if (options.templateConfig !== undefined && idx.zhDomain) {
+    const augmented = injectKbMaterialsIntoTemplateConfig(options.templateConfig, idx);
+    const compiled = compileConfig(augmented);
+    const traceRes = testEntry(compiled, key, value, new Map());
+    if (traceRes.selected !== undefined) {
+      const { finalValue, eraDiff } = traceNormalizeEra(traceRes.selected.target, false);
+      notes.push('通过 Pass 3 知识库注词的结构化模板（pattern 自动机）命中。');
+      return {
+        key,
+        rawKey,
+        value,
+        finalValue,
+        locale,
+        era,
+        entryKind: 'batch',
+        layer: 'legacy-pattern',
+        ruleId: `gt6:legacy-pattern:${traceRes.selected.generator}`,
+        patternTrace: traceRes,
+        ...(eraDiff ? { eraDiff } : {}),
+        notes,
+      };
+    }
+  }
+
+  // Pass 4: Overlay
+  const fromOverlay = options.overlayMap?.get(key) ?? options.overlayMap?.get(rawKey);
+  if (fromOverlay !== undefined) {
+    const isBook = rawKey.startsWith('written.book.');
+    const { finalValue, eraDiff } = traceNormalizeEra(fromOverlay, isBook);
+    if (isBook) notes.push('书本页（written.book.*）按原文保留，跳过 Mojang 时期改写。');
+    return {
+      key,
+      rawKey,
+      value,
+      finalValue,
+      locale,
+      era,
+      entryKind: 'misc',
+      layer: 'overlay',
+      ruleId: isBook ? 'gt6:overlay-book' : 'gt6:overlay-static',
+      ...(eraDiff ? { eraDiff } : {}),
+      notes,
+    };
+  }
+
+  // Pass 4b: Fallback legacy map
+  const fromLegacy = options.fallbackLegacyMap?.get(key) ?? options.fallbackLegacyMap?.get(rawKey);
+  if (fromLegacy !== undefined) {
+    const { finalValue, eraDiff } = traceNormalizeEra(fromLegacy, false);
+    return {
+      key,
+      rawKey,
+      value,
+      finalValue,
+      locale,
+      era,
+      entryKind: 'misc',
+      layer: 'fallback',
+      ruleId: 'gt6:fallback-legacy',
+      ...(eraDiff ? { eraDiff } : {}),
+      notes,
+    };
+  }
+
+  // Pass 5: Addons
+  for (const addon of options.addonMaps ?? []) {
+    const fromAddon = addon.entries.get(key) ?? addon.entries.get(rawKey);
+    if (fromAddon !== undefined) {
+      const shouldNormalize = addon.eraNormalize !== false;
+      const isBook = rawKey.startsWith('written.book.');
+      const { finalValue, eraDiff } =
+        shouldNormalize && !isBook ? traceNormalizeEra(fromAddon, false) : { finalValue: fromAddon };
+      notes.push(`由第三方附属冻结层 ${addon.name} 提供（核心键始终优先）。`);
+      return {
+        key,
+        rawKey,
+        value,
+        finalValue,
+        locale,
+        era,
+        entryKind: 'misc',
+        layer: 'addon',
+        ruleId: `gt6:addon:${addon.name}`,
+        addonName: addon.name,
+        ...(eraDiff ? { eraDiff } : {}),
+        notes,
+      };
+    }
+  }
+
+  return {
+    key,
+    rawKey,
+    value,
+    finalValue: value,
+    locale,
+    era,
+    entryKind: 'misc',
+    layer: 'unknown',
+    ruleId: 'gt6:unknown',
+    notes: ['未命中知识库、矿辞合成、模板、覆盖层与附属层，原样保留英文并计入 unknown。'],
   };
 }

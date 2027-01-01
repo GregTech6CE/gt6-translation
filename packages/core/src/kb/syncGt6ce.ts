@@ -8,7 +8,16 @@
  *    规则术语与模板（`glossary.jsonl`）、域特化与多参数模板（`glossary-derivations.json`）；
  * 4. 保留 `en_us.json` 中的非知识库静态键与 `oredict.*` 遮罩键，并对全部含占位符键校验 Java 格式化占位符一致性。
  */
-import type { GlossaryRecord, KnowledgeBase, MaterialRecord } from './types.ts';
+import { applyEraProfile } from './era.ts';
+import {
+  defaultAutoDedupPolicy,
+  isChineseLocale,
+  normalizeLocaleCode,
+  resolveLocalizedPattern,
+  resolveLocalizedTerm,
+  type AutoDedupPolicy,
+} from './locale.ts';
+import type { EraProfileId, GlossaryRecord, KnowledgeBase, LocaleCode, MaterialRecord } from './types.ts';
 
 /** 匹配 Java `String.format` 占位符（与 GT6CE `LanguageFilesTest.FORMAT_PLACEHOLDER` 对齐）。 */
 const FORMAT_PLACEHOLDER = /%(?:%|(?:(\d+)\$)?(?:[0-9.]*[sdifxX]))/g;
@@ -72,6 +81,14 @@ export interface SyncGt6ceOptions {
    * 省略时回退为「`targets.numericId !== undefined` 且为记录主 GT6CE 键」，确保与完整注册表完全一致。
    */
   registeredMaterialIds?: ReadonlySet<string>;
+  /** 目标语种（默认 `zh_cn`；支持 `zh_tw`、`ja_jp`、`en_us` 等）。 */
+  locale?: LocaleCode;
+  /** 可选地区变体（如 `zh_tw`、`zh_hk`，优先读取 `locales[region]` 与 `zh.regionVariants[region]`）。 */
+  region?: string;
+  /** 自动尾字去重词槽策略；默认中文启用 `zh-suffix`，日语/英语等助词或空格语种关闭 `none`。 */
+  autoDedupPolicy?: AutoDedupPolicy;
+  /** 可选 Mojang 时期档位（仅在 `locale` 匹配时期配置语言域时生效）。 */
+  era?: EraProfileId;
 }
 
 /** `syncGt6ceLang` 的结构化结果。 */
@@ -210,16 +227,29 @@ function renderGlossaryPattern(enVal: string, patternEn: string | undefined, pat
   });
 }
 
-function renderGlossaryValue(record: GlossaryRecord, key: string, enVal: string): string {
+function renderGlossaryValue(
+  record: GlossaryRecord,
+  key: string,
+  enVal: string,
+  locale: LocaleCode,
+  region?: string,
+): string | undefined {
+  const effectiveLocale = normalizeLocaleCode(region ?? locale);
+  const zhDomain = isChineseLocale(effectiveLocale);
+  const pattern = resolveLocalizedPattern(record, { locale, region });
   const enPlaceholders = extractJavaPlaceholders(enVal);
-  if (enPlaceholders.size > 0 && record.pattern !== undefined) {
-    const rendered = renderGlossaryPattern(enVal, record.pattern.en, record.pattern.zh);
+  if (enPlaceholders.size > 0 && pattern !== undefined) {
+    const rendered = renderGlossaryPattern(enVal, record.pattern?.en, pattern);
     if (rendered !== undefined) return rendered;
   }
 
-  let value = record.zh.canonical;
+  const resolved = resolveLocalizedTerm(record, { locale, region });
+  if (!zhDomain && resolved.source === 'en.canonical' && effectiveLocale !== 'en_us' && effectiveLocale !== 'en') {
+    return undefined;
+  }
+  let value = resolved.text;
   // `gt6ce.tag.part.pipe_*` 在 GT6CE 中按流体管/限制物品管细分（en_us 明确含 Fluid Pipe / Restrictive Item Pipe）。
-  if (key.startsWith('gt6ce.tag.part.pipe_')) {
+  if (zhDomain && key.startsWith('gt6ce.tag.part.pipe_')) {
     if (enVal.includes('Fluid Pipe')) {
       const normalized = !enVal.includes('Medium') && value.startsWith('中型') ? value.slice(2) : value;
       value = normalized.replace(/管道$/, '流体管道');
@@ -230,7 +260,7 @@ function renderGlossaryValue(record: GlossaryRecord, key: string, enVal: string)
   }
 
   if (enVal.endsWith(':') && !value.endsWith(':') && !value.endsWith('：')) {
-    value += '：';
+    value += zhDomain ? '：' : ':';
   }
   return value;
 }
@@ -262,6 +292,15 @@ export function syncGt6ceLang(
   existingZh: Readonly<Record<string, string>>,
   options: SyncGt6ceOptions = {},
 ): SyncGt6ceResult {
+  const locale: LocaleCode = options.locale ?? 'zh_cn';
+  const region = options.region;
+  const effectiveLocale = normalizeLocaleCode(region ?? locale);
+  const zhDomain = isChineseLocale(effectiveLocale);
+  const autoDedupPolicy = options.autoDedupPolicy ?? defaultAutoDedupPolicy(effectiveLocale);
+  const eras = knowledgeBase.mojangEras;
+  const maybeApplyEra = (text: string): string =>
+    options.era !== undefined && eras !== undefined ? applyEraProfile(text, options.era, eras, effectiveLocale) : text;
+
   const enOverlay = new Map<string, { value: string; source: SyncChangeSource; recordId?: string }>();
   const localeOnlyHosted = new Map<string, { value: string; source: SyncChangeSource }>();
   const localeOnlySlots = new Map<
@@ -280,10 +319,15 @@ export function syncGt6ceLang(
 
   // 1. 材料表显式键（主材料键 + 9 个显式矿物别名词槽）
   for (const record of knowledgeBase.materials) {
+    const resolved = resolveLocalizedTerm(record, { locale, region });
+    if (!zhDomain && resolved.source === 'en.canonical' && effectiveLocale !== 'en_us' && effectiveLocale !== 'en') {
+      continue;
+    }
+    const baseText = maybeApplyEra(resolved.text);
     for (const key of record.keys.gt6ce ?? []) {
       const parsed = parseMaterialKey(key);
       if (parsed !== undefined && parsed.slot !== undefined) {
-        const value = stripSlotSuffix(record.zh.canonical, parsed.slot);
+        const value = autoDedupPolicy === 'zh-suffix' ? stripSlotSuffix(baseText, parsed.slot) : baseText;
         explicitSlots.add(key);
         if (Object.hasOwn(enUs, key)) {
           enOverlay.set(key, { value, source: 'material-slot-explicit', recordId: record.id });
@@ -300,39 +344,41 @@ export function syncGt6ceLang(
         continue;
       }
       if (Object.hasOwn(enUs, key)) {
-        enOverlay.set(key, { value: record.zh.canonical, source: 'material', recordId: record.id });
+        enOverlay.set(key, { value: baseText, source: 'material', recordId: record.id });
       }
     }
   }
 
-  // 2. 自动去重词槽（尾字「矿」-> .ore、「粉」-> .dust、「岩石」-> .rock）
+  // 2. 自动去重词槽（仅在 `autoDedupPolicy === 'zh-suffix'` 时生成：尾字「矿」-> .ore、「粉」-> .dust、「岩石」-> .rock）
   const autoDedupSlots: SyncGt6ceResult['autoDedupSlots'] = [];
-  for (const record of knowledgeBase.materials) {
-    const baseZh = record.zh.canonical;
-    const matIds = resolveAutoDedupMaterialIds(record, enUs, options.registeredMaterialIds);
-    for (const matId of matIds) {
-      const candidates: Array<{ slot: MaterialSlotName; stripped: string }> = [];
-      if (baseZh.endsWith('矿') && baseZh.length > 1) {
-        candidates.push({ slot: 'ore', stripped: baseZh.slice(0, -1) });
-      }
-      if (baseZh.endsWith('粉') && baseZh.length > 1) {
-        candidates.push({ slot: 'dust', stripped: baseZh.slice(0, -1) });
-      }
-      if (baseZh.endsWith('岩石') && baseZh.length > 2) {
-        candidates.push({ slot: 'rock', stripped: baseZh.slice(0, -2) });
-      }
-      for (const { slot, stripped } of candidates) {
-        const slotKey = `material.gt6ce.${matId}.${slot}`;
-        if (explicitSlots.has(slotKey) || Object.hasOwn(enUs, slotKey)) continue;
-        localeOnlySlots.set(slotKey, {
-          value: stripped,
-          source: 'material-slot-dedup',
-          recordId: record.id,
-          materialId: matId,
-          slot,
-          baseZh,
-        });
-        autoDedupSlots.push({ key: slotKey, materialId: matId, slot, baseZh, slotZh: stripped });
+  if (autoDedupPolicy === 'zh-suffix') {
+    for (const record of knowledgeBase.materials) {
+      const baseZh = maybeApplyEra(resolveLocalizedTerm(record, { locale, region }).text);
+      const matIds = resolveAutoDedupMaterialIds(record, enUs, options.registeredMaterialIds);
+      for (const matId of matIds) {
+        const candidates: Array<{ slot: MaterialSlotName; stripped: string }> = [];
+        if (baseZh.endsWith('矿') && baseZh.length > 1) {
+          candidates.push({ slot: 'ore', stripped: baseZh.slice(0, -1) });
+        }
+        if (baseZh.endsWith('粉') && baseZh.length > 1) {
+          candidates.push({ slot: 'dust', stripped: baseZh.slice(0, -1) });
+        }
+        if (baseZh.endsWith('岩石') && baseZh.length > 2) {
+          candidates.push({ slot: 'rock', stripped: baseZh.slice(0, -2) });
+        }
+        for (const { slot, stripped } of candidates) {
+          const slotKey = `material.gt6ce.${matId}.${slot}`;
+          if (explicitSlots.has(slotKey) || Object.hasOwn(enUs, slotKey)) continue;
+          localeOnlySlots.set(slotKey, {
+            value: stripped,
+            source: 'material-slot-dedup',
+            recordId: record.id,
+            materialId: matId,
+            slot,
+            baseZh,
+          });
+          autoDedupSlots.push({ key: slotKey, materialId: matId, slot, baseZh, slotZh: stripped });
+        }
       }
     }
   }
@@ -343,7 +389,9 @@ export function syncGt6ceLang(
     for (const key of record.keys?.gt6ce ?? []) {
       if (!Object.hasOwn(enUs, key)) continue;
       const enVal = enUs[key]!;
-      const value = renderGlossaryValue(record, key, enVal);
+      const rawValue = renderGlossaryValue(record, key, enVal, locale, region);
+      if (rawValue === undefined) continue;
+      const value = maybeApplyEra(rawValue);
       const parityError = validateJavaPlaceholderParity(key, enVal, value);
       if (parityError !== undefined) {
         placeholderErrors.push({ key, en: enVal, zh: value, message: parityError });
@@ -357,13 +405,16 @@ export function syncGt6ceLang(
   if (derivations !== undefined) {
     for (const entry of derivations.domainTemplates ?? []) {
       if (!Object.hasOwn(enUs, entry.key)) continue;
+      const rawVal = entry.locales?.[effectiveLocale] ?? (zhDomain ? entry.zh : undefined);
+      if (rawVal === undefined) continue;
+      const val = maybeApplyEra(rawVal);
       const enVal = enUs[entry.key]!;
-      const parityError = validateJavaPlaceholderParity(entry.key, enVal, entry.zh);
+      const parityError = validateJavaPlaceholderParity(entry.key, enVal, val);
       if (parityError !== undefined) {
-        placeholderErrors.push({ key: entry.key, en: enVal, zh: entry.zh, message: parityError });
+        placeholderErrors.push({ key: entry.key, en: enVal, zh: val, message: parityError });
       }
       enOverlay.set(entry.key, {
-        value: entry.zh,
+        value: val,
         source: 'glossary-domain-template',
         recordId: entry.baseId,
       });
@@ -372,23 +423,26 @@ export function syncGt6ceLang(
       Object.hasOwn(enUs, 'block.gt6ce.ore_hosted') ||
       Object.keys(enUs).some((key) => key.startsWith('block.gt6ce.ore_hosted.'));
     for (const entry of derivations.multiArgTemplates) {
+      const rawVal = entry.locales?.[effectiveLocale] ?? (zhDomain ? entry.zh : undefined);
+      if (rawVal === undefined) continue;
+      const val = maybeApplyEra(rawVal);
       if (Object.hasOwn(enUs, entry.key)) {
         const enVal = enUs[entry.key]!;
-        const parityError = validateJavaPlaceholderParity(entry.key, enVal, entry.zh);
+        const parityError = validateJavaPlaceholderParity(entry.key, enVal, val);
         if (parityError !== undefined) {
-          placeholderErrors.push({ key: entry.key, en: enVal, zh: entry.zh, message: parityError });
+          placeholderErrors.push({ key: entry.key, en: enVal, zh: val, message: parityError });
         }
         enOverlay.set(entry.key, {
-          value: entry.zh,
+          value: val,
           source: 'glossary-multi-arg-template',
         });
       } else if (hasHostedOreSupport && entry.key.startsWith('block.gt6ce.ore_hosted.')) {
-        const parityError = validateJavaPlaceholderParity(entry.key, entry.en, entry.zh);
+        const parityError = validateJavaPlaceholderParity(entry.key, entry.en, val);
         if (parityError !== undefined) {
-          placeholderErrors.push({ key: entry.key, en: entry.en, zh: entry.zh, message: parityError });
+          placeholderErrors.push({ key: entry.key, en: entry.en, zh: val, message: parityError });
         }
         localeOnlyHosted.set(entry.key, {
-          value: entry.zh,
+          value: val,
           source: 'glossary-multi-arg-template',
         });
       }
@@ -397,10 +451,14 @@ export function syncGt6ceLang(
 
   // 4.5 轻量跨端实体表（entities.jsonl）
   for (const record of knowledgeBase.entities ?? []) {
+    const resolved = resolveLocalizedTerm(record, { locale, region });
+    if (!zhDomain && resolved.source === 'en.canonical' && effectiveLocale !== 'en_us' && effectiveLocale !== 'en') {
+      continue;
+    }
+    const value = maybeApplyEra(resolved.text);
     for (const key of record.keys.gt6ce ?? []) {
       if (!Object.hasOwn(enUs, key) || enOverlay.has(key)) continue;
       const enVal = enUs[key]!;
-      const value = record.zh.canonical;
       const parityError = validateJavaPlaceholderParity(key, enVal, value);
       if (parityError !== undefined) {
         placeholderErrors.push({ key, en: enVal, zh: value, message: parityError });

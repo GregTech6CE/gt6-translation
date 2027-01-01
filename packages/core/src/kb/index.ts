@@ -8,6 +8,7 @@
 export * from './era.ts';
 export * from './generateGt6.ts';
 export * from './loader.ts';
+export * from './locale.ts';
 export * from './query.ts';
 export * from './reconcile.ts';
 export * from './renderMd.ts';

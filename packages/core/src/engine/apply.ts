@@ -2,7 +2,8 @@ import type { LangEntry } from '../types/lang';
 import type { TimingReport } from '../types/timing';
 import type { CompiledProject } from './compile';
 import type { Candidate } from './matcher';
-import { Matcher, dedupeCandidates, selectCandidate } from './matcher';
+import { Matcher, dedupeCandidates, selectCandidateByModel } from './matcher';
+import type { GeneratorModel } from './model';
 import { createTimer } from './timing';
 
 export interface GenerationStats {
@@ -26,6 +27,13 @@ export interface GenerationResult extends ApplyResult {
   candidatesByValue: Map<string, Candidate[]>;
   /** 匹配、去重、apply 的分阶段耗时。 */
   timings: TimingReport;
+  /** pattern 引擎触发 maxSearchSteps 预算中止的条目数（forward/stream 恒为 0）。 */
+  budgetExceededKeys?: number;
+}
+
+export interface GenerateOptions {
+  /** pattern 匹配器单条目搜索步数上限；省略时使用 `DEFAULT_MAX_SEARCH_STEPS`。 */
+  maxSearchSteps?: number;
 }
 
 /** fallback 必须首次获胜，对齐 C++ 的 std::map::insert。 */
@@ -38,15 +46,10 @@ export function buildFallbackMap(entries: readonly LangEntry[]): Map<string, str
 }
 
 /**
- * 把候选与 fallback 应用到词条，产出输出表、unknown 集合与统计。
- *
- * 与 C++ 原型一致：候选先按 namespace 前缀过滤，再由 (gen,ri,combo) 取最后；
- * 未命中候选时用 fallback（首次获胜），仍未命中则原样输出并记入 unknown。
- *
- * `core.generateFromEntries` 与 runtime 的 JobRunner 共用这一段，避免两份实现漂移。
+ * 仅依赖 `GeneratorModel` 的公共 apply 管线，供 `pattern` / `stream` / `forward` 三引擎共享同一冲突与回退口径。
  */
-export function applyCandidatesToEntries(
-  compiled: CompiledProject,
+export function applyCandidatesWithModel(
+  model: GeneratorModel,
   entries: readonly LangEntry[],
   candidatesByValue: Map<string, Candidate[]>,
   fallbackMap: Map<string, string>,
@@ -59,16 +62,24 @@ export function applyCandidatesToEntries(
 
   for (const entry of entries) {
     const list = candidatesByValue.get(entry.value) ?? [];
-    // 只统计对当前 key 真正可用的候选（namespace 前缀过滤之后），
-    // 否则同一原文在不同 namespace 下的正常多译文会被误算成冲突。
-    const validTargets = new Set<string>();
-    for (const candidate of list) {
-      if (candidate.namespace && !entry.key.startsWith(candidate.namespace)) continue;
-      validTargets.add(candidate.target);
+    if (list.length > 1) {
+      // 只统计对当前 key 真正可用的候选（namespace 前缀过滤之后），
+      // 否则同一原文在不同 namespace 下的正常多译文会被误算成冲突。
+      let firstTarget: string | undefined;
+      let hasConflict = false;
+      for (const candidate of list) {
+        if (candidate.namespace && !entry.key.startsWith(candidate.namespace)) continue;
+        if (firstTarget === undefined) {
+          firstTarget = candidate.target;
+        } else if (candidate.target !== firstTarget) {
+          hasConflict = true;
+          break;
+        }
+      }
+      if (hasConflict) conflictKeys++;
     }
-    if (validTargets.size > 1) conflictKeys++;
 
-    const selected = selectCandidate(compiled, entry.key, list);
+    const selected = list.length > 0 ? selectCandidateByModel(model, entry.key, list) : undefined;
     if (selected) {
       output.set(entry.key, selected.target);
       matchedKeys++;
@@ -103,6 +114,23 @@ export function applyCandidatesToEntries(
 }
 
 /**
+ * 把候选与 fallback 应用到词条，产出输出表、unknown 集合与统计。
+ *
+ * 与 C++ 原型一致：候选先按 namespace 前缀过滤，再由 (gen,ri,combo) 取最后；
+ * 未命中候选时用 fallback（首次获胜），仍未命中则原样输出并记入 unknown。
+ *
+ * `core.generateFromEntries` 与 runtime 的 JobRunner 共用这一段，避免两份实现漂移。
+ */
+export function applyCandidatesToEntries(
+  compiled: CompiledProject,
+  entries: readonly LangEntry[],
+  candidatesByValue: Map<string, Candidate[]>,
+  fallbackMap: Map<string, string>,
+): ApplyResult {
+  return applyCandidatesWithModel(compiled.model, entries, candidatesByValue, fallbackMap);
+}
+
+/**
  * 对完整输入执行 pattern 匹配并生成输出。
  *
  * 与原型一致：候选按“原文值”聚合；同一个值可能被不同 key/namespace 匹配到多条候选，
@@ -112,13 +140,17 @@ export function generateFromEntries(
   compiled: CompiledProject,
   sourceEntries: readonly LangEntry[],
   fallbackEntries: readonly LangEntry[],
+  options: GenerateOptions = {},
 ): GenerationResult {
   const timer = createTimer('generate');
   const matcher = new Matcher(compiled);
   const candidatesByValue = new Map<string, Candidate[]>();
+  const matchOptions = options.maxSearchSteps !== undefined ? { maxSearchSteps: options.maxSearchSteps } : undefined;
+  let budgetExceededKeys = 0;
 
   for (const entry of sourceEntries) {
-    const matched = matcher.match(entry.key, entry.value);
+    const matched = matcher.match(entry.key, entry.value, matchOptions);
+    if (matched.budgetExceeded) budgetExceededKeys++;
     if (matched.candidates.length === 0) continue;
     let list = candidatesByValue.get(entry.value);
     if (!list) candidatesByValue.set(entry.value, (list = []));
@@ -131,13 +163,13 @@ export function generateFromEntries(
   }
   timer.mark('dedupe');
 
-  const applied = applyCandidatesToEntries(
-    compiled,
+  const applied = applyCandidatesWithModel(
+    compiled.model,
     sourceEntries,
     candidatesByValue,
     buildFallbackMap(fallbackEntries),
   );
   timer.mark('apply');
 
-  return { ...applied, candidatesByValue, timings: timer.finish() };
+  return { ...applied, candidatesByValue, timings: timer.finish(), budgetExceededKeys };
 }

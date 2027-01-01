@@ -216,9 +216,12 @@ export function lintProject(config: ProjectConfigV2): LintReport {
 
       if (isAffixTemplate(rule.s)) {
         issues.push({
-          severity: 'info',
-          code: 'rule.affix',
-          message: `组 ${group || '<空>'} 的规则 ${ruleIndex} 是词内拼接（affix），编译期会特化为具体词条`,
+          severity: rule.subs.length === 1 ? 'info' : 'warning',
+          code: rule.subs.length === 1 ? 'rule.affix' : 'rule.affix-multi-sub',
+          message:
+            rule.subs.length === 1
+              ? `组 ${group || '<空>'} 的规则 ${ruleIndex} 是词内拼接（affix），编译期会特化为具体词条`
+              : `组 ${group || '<空>'} 的规则 ${ruleIndex} 是多槽词内拼接（subs=${rule.subs.length}），pattern 编译器当前仅特化单槽 affix，建议改走 stream 引擎或拆分规则`,
           path: `${path}.s`,
         });
       }

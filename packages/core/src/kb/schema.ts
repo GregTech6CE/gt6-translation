@@ -146,6 +146,19 @@ const localizedZhShape = {
   regionVariants: z.record(z.string(), z.string().min(1)).optional(),
 };
 
+export const localizedLocaleTermSchema = z
+  .object({
+    canonical: z.string().min(1),
+    aliases: stringListSchema.optional(),
+    legacy: z.array(legacyTermSchema).optional(),
+    pattern: z.string().min(1).optional(),
+    dedupSuffix: stringListSchema.min(1).optional(),
+  })
+  .strict();
+
+const localeTermsMapSchema = z.record(z.string().min(1), localizedLocaleTermSchema);
+const localeStringMapSchema = z.record(z.string().min(1), z.string().min(1));
+
 export const materialSymbolSchema = z
   .object({
     gt6: z.string().min(1).optional(),
@@ -186,6 +199,7 @@ export const materialRecordSchema = z
       })
       .strict(),
     zh: z.object(localizedZhShape).strict(),
+    locales: localeTermsMapSchema.optional(),
     symbol: materialSymbolSchema.optional(),
     category: materialCategorySchema,
     states: uniqueArray(materialStateSchema, 'states 不能重复').min(1),
@@ -230,6 +244,7 @@ export const glossaryRecordSchema = z
     keys: materialKeysSchema.optional(),
     en: z.object(localizedEnShape).strict(),
     zh: z.object(localizedZhShape).strict(),
+    locales: localeTermsMapSchema.optional(),
     pattern: glossaryPatternSchema.optional(),
     dedupSuffix: stringListSchema.min(1).optional(),
     opRef: httpUrlSchema.optional(),
@@ -254,6 +269,7 @@ export const glossaryMultiArgTemplateSchema = z
     key: keySchema,
     en: z.string().min(1),
     zh: z.string().min(1),
+    locales: localeStringMapSchema.optional(),
     reason: z.string().min(1),
   })
   .strict();
@@ -265,6 +281,7 @@ export const glossaryDomainTemplateSchema = z
     domain: templateMaterialDomainSchema,
     en: z.string().min(1),
     zh: z.string().min(1),
+    locales: localeStringMapSchema.optional(),
     reason: z.string().min(1).optional(),
   })
   .strict();
@@ -297,6 +314,7 @@ export const derivationFamilySchema = z
       .object({
         en: z.string().min(1),
         zh: z.string().min(1),
+        locales: localeStringMapSchema.optional(),
       })
       .strict()
       .optional(),
@@ -342,6 +360,7 @@ export const entityRecordSchema = z
     keys: materialKeysSchema,
     en: z.object(localizedEnShape).strict(),
     zh: z.object(localizedZhShape).strict(),
+    locales: localeTermsMapSchema.optional(),
     notes: z.string().min(1).optional(),
   })
   .strict();
@@ -376,6 +395,7 @@ export const mojangErasSchema = z
   .object({
     version: z.literal(1),
     description: z.string().min(1).optional(),
+    locale: z.string().min(1).optional(),
     canonicalEra: eraProfileIdSchema,
     profiles: z
       .object({

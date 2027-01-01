@@ -79,23 +79,50 @@ export async function runGenerateGt6(args: string[]): Promise<number> {
     ? parseLegacyLang(await readFile(overlayPath, 'utf8')).map
     : new Map<string, string>();
 
+  interface AddonManifestEntry {
+    id: string;
+    file: string;
+    eraNormalize?: boolean;
+  }
+  const addonsDir = resolveInsideRepo('corpus/gt6-1.7.10/addons');
+  const addonManifestPath = join(addonsDir, 'manifest.json');
+  let manifestAddons: AddonManifestEntry[] = [
+    { id: 'qwertech', file: 'qwertech.lang', eraNormalize: true },
+    { id: 'gtweapons', file: 'gtweapons.lang', eraNormalize: true },
+    { id: 'void-dweller', file: 'void-dweller.lang', eraNormalize: true },
+  ];
+  if (await pathExists(addonManifestPath)) {
+    const parsedManifest = JSON.parse(await readFile(addonManifestPath, 'utf8')) as {
+      addons?: AddonManifestEntry[];
+    };
+    if (Array.isArray(parsedManifest.addons) && parsedManifest.addons.length > 0) {
+      manifestAddons = parsedManifest.addons;
+    }
+  }
+  const manifestById = new Map(manifestAddons.map((entry) => [entry.id, entry]));
+
   const addonNames =
     addonsOpt === 'none'
       ? []
       : addonsOpt === 'all'
-        ? ['qwertech', 'gtweapons', 'void-dweller']
+        ? manifestAddons.map((entry) => entry.id)
         : addonsOpt
             .split(',')
             .map((s) => s.trim())
             .filter(Boolean);
-  const addonMaps: Array<{ name: string; entries: Map<string, string> }> = [];
+  const addonMaps: Array<{ name: string; entries: Map<string, string>; eraNormalize?: boolean }> = [];
   for (const name of addonNames) {
-    const addonPath = resolveInsideRepo(join('corpus/gt6-1.7.10/addons', `${name}.lang`));
+    const meta = manifestById.get(name);
+    const addonPath = resolveInsideRepo(join('corpus/gt6-1.7.10/addons', meta?.file ?? `${name}.lang`));
     if (!(await pathExists(addonPath))) {
       console.error(`[generate:gt6] 找不到附属冻结层：${addonPath}`);
       return 1;
     }
-    addonMaps.push({ name, entries: parseLegacyLang(await readFile(addonPath, 'utf8')).map });
+    addonMaps.push({
+      name,
+      entries: parseLegacyLang(await readFile(addonPath, 'utf8')).map,
+      eraNormalize: meta?.eraNormalize ?? true,
+    });
   }
 
   const { configText } = loadProjectConfig();

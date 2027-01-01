@@ -18,16 +18,28 @@ export interface PatternAttempt {
   reason?: string;
 }
 
+export const DEFAULT_MAX_SEARCH_STEPS = 100_000;
+
 export interface MatchOptions {
   trace?: TraceStep[];
   attempts?: PatternAttempt[];
+  /** @deprecated 请优先使用 `traceMaxSteps`；仍保留作向后兼容别名，仅限制 trace 记录条数。 */
   maxSteps?: number;
+  /** trace 记录条数上限（默认 400）。 */
+  traceMaxSteps?: number;
+  /**
+   * DFS 搜索步数硬预算（默认 100_000），与 trace 条数解耦。
+   * 触顶后安全中止当前 pattern 的回溯，避免多 LEX 槽位指数爆炸。
+   */
+  maxSearchSteps?: number;
 }
 
 export interface MatchResult {
   tokens: string[];
   candidates: Candidate[];
   patternsTried: number;
+  searchSteps: number;
+  budgetExceeded: boolean;
 }
 
 interface MatchState {
@@ -133,15 +145,16 @@ export class Matcher {
   match(key: string, value: string, options: MatchOptions = {}): MatchResult {
     const tokens = this.tokenize(value);
     const trace = options.trace;
-    const maxSteps = options.maxSteps ?? 400;
+    const traceMaxSteps = options.traceMaxSteps ?? options.maxSteps ?? 400;
+    const maxSearchSteps = options.maxSearchSteps ?? DEFAULT_MAX_SEARCH_STEPS;
     const addStep = (step: TraceStep) => {
-      if (trace && trace.length < maxSteps) trace.push(step);
+      if (trace && trace.length < traceMaxSteps) trace.push(step);
     };
 
     addStep({ stage: 'tokenize', message: value, data: { tokens } });
     if (tokens.length === 0 || tokens.length > MAX_TOKENS) {
       addStep({ stage: 'reject', message: 'token 数为 0 或超过上限', data: { count: tokens.length } });
-      return { tokens, candidates: [], patternsTried: 0 };
+      return { tokens, candidates: [], patternsTried: 0, searchSteps: 0, budgetExceeded: false };
     }
 
     const patterns = this.candidatePatterns(key, tokens);
@@ -153,6 +166,7 @@ export class Matcher {
 
     const candidates: Candidate[] = [];
     let patternsTried = 0;
+    const budget = { steps: 0, max: maxSearchSteps, exceeded: false };
 
     for (const pattern of patterns) {
       patternsTried++;
@@ -184,14 +198,25 @@ export class Matcher {
       }
 
       const before = candidates.length;
-      this.execute(pattern, tokens, key, candidates, addStep);
+      const beforeExceeded = budget.exceeded;
+      this.execute(pattern, tokens, key, candidates, addStep, budget);
       if (options.attempts) {
         const lastAttempt = options.attempts.at(-1);
-        if (lastAttempt && lastAttempt.pattern === label) lastAttempt.accepted = candidates.length > before;
+        if (lastAttempt && lastAttempt.pattern === label) {
+          lastAttempt.accepted = candidates.length > before;
+          if (!beforeExceeded && budget.exceeded) lastAttempt.reason = 'search-budget-exceeded';
+        }
       }
+      if (budget.exceeded) break;
     }
 
-    return { tokens, candidates, patternsTried };
+    return {
+      tokens,
+      candidates,
+      patternsTried,
+      searchSteps: budget.steps,
+      budgetExceeded: budget.exceeded,
+    };
   }
 
   private execute(
@@ -200,6 +225,7 @@ export class Matcher {
     key: string,
     candidates: Candidate[],
     addStep: (step: TraceStep) => void,
+    budget: { steps: number; max: number; exceeded: boolean },
   ): void {
     const ops = pattern.ops;
     const tokenCount = tokens.length;
@@ -208,6 +234,16 @@ export class Matcher {
     addStep({ stage: 'pattern', message: label, data: { min: pattern.min, max: pattern.max } });
 
     const executeFrom = (opIndex: number, position: number, stackPointer: number, minStackPointer: number): void => {
+      if (budget.exceeded) return;
+      if (budget.max > 0 && ++budget.steps > budget.max) {
+        budget.exceeded = true;
+        addStep({
+          stage: 'reject',
+          message: label,
+          data: { reason: 'search-budget-exceeded', maxSearchSteps: budget.max },
+        });
+        return;
+      }
       if (opIndex === ops.length) {
         if (position !== tokenCount || stackPointer === 0) return;
         const result = stack[stackPointer - 1];
@@ -288,6 +324,7 @@ export class Matcher {
               combo: entry.combo,
             };
             executeFrom(opIndex + 1, cursor, stackPointer + 1, stackPointer);
+            if (budget.exceeded) return;
           }
         }
         return;
@@ -382,18 +419,22 @@ export function dedupeCandidates(compiled: CompiledProject, candidates: Candidat
   return [...map.values()];
 }
 
-/** 选最终候选：先按 key 前缀过滤，再取 order 最大。 */
-export function selectCandidate(
-  compiled: CompiledProject,
+/** 按模型排序规则选最终候选：先按 key 前缀过滤，再取 order 最大。 */
+export function selectCandidateByModel(
+  model: CompiledProject['model'],
   key: string,
   candidates: Candidate[],
 ): Candidate | undefined {
+  if (candidates.length === 1) {
+    const only = candidates[0]!;
+    return !only.namespace || key.startsWith(only.namespace) ? only : undefined;
+  }
   let best: Candidate | undefined;
   for (const candidate of candidates) {
     if (candidate.namespace && !key.startsWith(candidate.namespace)) continue;
     if (
       !best ||
-      compiled.model.betterOrder(
+      model.betterOrder(
         { gen: candidate.generatorId, ri: candidate.rule, combo: candidate.combo },
         { gen: best.generatorId, ri: best.rule, combo: best.combo },
       )
@@ -402,4 +443,13 @@ export function selectCandidate(
     }
   }
   return best;
+}
+
+/** 选最终候选：先按 key 前缀过滤，再取 order 最大。 */
+export function selectCandidate(
+  compiled: CompiledProject,
+  key: string,
+  candidates: Candidate[],
+): Candidate | undefined {
+  return selectCandidateByModel(compiled.model, key, candidates);
 }
