@@ -1,8 +1,11 @@
 <script setup lang="ts">
   import type { ReplKbSearchResult } from '@gt6tg/runtime';
   import { computed, ref, watch } from 'vue';
+  import { useInfiniteSentinel } from '../composables/useInfiniteSentinel';
   import { useRepl } from '../composables/useRepl';
   import { useI18n } from '../i18n';
+
+  type KbSearchItem = ReplKbSearchResult['items'][number];
 
   const { state, kbSearch, attachKbFromGithub } = useRepl();
   const { messages, formatTemplate } = useI18n();
@@ -13,56 +16,88 @@
   const onlyAliasOrSpecial = ref(false);
   const onlyManual = ref(false);
   const page = ref(1);
-  const pageSize = 20;
+  const pageSize = 40;
 
   const result = ref<ReplKbSearchResult | null>(null);
+  const loadedItems = ref<KbSearchItem[]>([]);
   const loading = ref(false);
+  const loadingMore = ref(false);
   const attaching = ref(false);
+  const sentinelRef = ref<HTMLElement | null>(null);
 
   let queryTimer: number | undefined;
+  let requestSeq = 0;
 
-  const totalPages = computed(() => Math.max(1, Math.ceil((result.value?.total ?? 0) / pageSize)));
+  const hasMore = computed(() => loadedItems.value.length < (result.value?.total ?? 0));
 
-  async function refresh(): Promise<void> {
+  async function fetchChunk(targetPage: number, append: boolean): Promise<void> {
     if (state.status !== 'ready') return;
-    loading.value = true;
+    if (append && (loading.value || loadingMore.value || !hasMore.value)) return;
+    const seq = ++requestSeq;
+    if (append) loadingMore.value = true;
+    else loading.value = true;
     try {
-      result.value = await kbSearch({
+      const res = await kbSearch({
         query: query.value.trim() || undefined,
         kind: kind.value,
         onlyAliasOrSpecial: onlyAliasOrSpecial.value,
-        page: page.value,
+        page: targetPage,
         pageSize,
       });
+      if (seq !== requestSeq) return;
+      result.value = res;
+      page.value = targetPage;
+      if (append) {
+        const existing = new Set(loadedItems.value.map((item) => `${item.kind}:${item.id}`));
+        const nextItems = res.items.filter((item) => !existing.has(`${item.kind}:${item.id}`));
+        loadedItems.value = [...loadedItems.value, ...nextItems];
+      } else {
+        loadedItems.value = res.items;
+      }
     } finally {
-      loading.value = false;
+      if (seq === requestSeq) {
+        loading.value = false;
+        loadingMore.value = false;
+      }
     }
   }
 
+  function resetAndLoad(): void {
+    void fetchChunk(1, false).catch(() => undefined);
+  }
+
+  function loadMore(): void {
+    if (!hasMore.value || loading.value || loadingMore.value) return;
+    void fetchChunk(page.value + 1, true).catch(() => undefined);
+  }
+
+  function scrollToTop(): void {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  useInfiniteSentinel(
+    sentinelRef,
+    () => state.status === 'ready' && hasMore.value && !loading.value && !loadingMore.value,
+    loadMore,
+  );
+
   const displayedItems = computed(() => {
-    const items = result.value?.items ?? [];
-    if (!onlyManual.value) return items;
-    return items.filter((item) => item.admission?.startsWith('manual:'));
+    if (!onlyManual.value) return loadedItems.value;
+    return loadedItems.value.filter((item) => item.admission?.startsWith('manual:'));
   });
 
   watch(
     () => [state.status, state.datasetVersion, kind.value, onlyAliasOrSpecial.value],
     () => {
-      page.value = 1;
-      void refresh().catch(() => undefined);
+      resetAndLoad();
     },
     { immediate: true },
   );
 
-  watch(page, () => {
-    void refresh().catch(() => undefined);
-  });
-
   watch(query, () => {
     window.clearTimeout(queryTimer);
     queryTimer = window.setTimeout(() => {
-      page.value = 1;
-      void refresh().catch(() => undefined);
+      resetAndLoad();
     }, 180);
   });
 
@@ -131,8 +166,15 @@
           <span>{{ messages.kb.onlyManualToggle }}</span>
         </label>
         <span v-if="result" class="muted">
-          {{ result.total }} records · {{ result.counts.materials }}M / {{ result.counts.glossary }}G /
-          {{ result.counts.entities }}E ({{ result.elapsedMs.toFixed(1) }} ms)
+          {{
+            formatTemplate(messages.kb.recordSummary, {
+              total: result.total,
+              m: result.counts.materials,
+              g: result.counts.glossary,
+              e: result.counts.entities,
+              ms: result.elapsedMs.toFixed(1),
+            })
+          }}
         </span>
       </div>
 
@@ -158,7 +200,7 @@
                   {{ row.kind }}
                 </span>
               </td>
-              <td class="mono">{{ row.id }}</td>
+              <td class="mono key-cell">{{ row.id }}</td>
               <td>{{ row.en }}</td>
               <td>
                 <strong>{{ row.zh }}</strong>
@@ -184,17 +226,32 @@
                   </span>
                 </div>
               </td>
-              <td class="mono">{{ [...row.keysGt6ce, ...row.keysGt6].join(', ') || '—' }}</td>
+              <td class="mono key-cell">{{ [...row.keysGt6ce, ...row.keysGt6].join(', ') || '—' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <div v-else-if="!loading" class="empty-box">{{ messages.kb.emptyKb }}</div>
 
-      <div v-if="result && result.total > pageSize" class="pager">
-        <button type="button" class="btn" :disabled="page <= 1" @click="page--">Prev</button>
-        <span class="muted">{{ page }} / {{ totalPages }}</span>
-        <button type="button" class="btn" :disabled="page >= totalPages" @click="page++">Next</button>
+      <div v-if="result && result.total > 0" ref="sentinelRef" class="infinite-footer">
+        <span class="muted">
+          {{
+            hasMore
+              ? formatTemplate(messages.list.loadedSummary, {
+                  loaded: loadedItems.length,
+                  total: result.total,
+                })
+              : formatTemplate(messages.list.allLoaded, { total: result.total })
+          }}
+        </span>
+        <span v-if="loadingMore" class="muted">{{ messages.list.loadingMore }}</span>
+        <span v-else-if="hasMore" class="muted">{{ messages.list.scrollHint }}</span>
+        <button v-if="hasMore" type="button" class="btn" :disabled="loadingMore" @click="loadMore">
+          {{ messages.list.loadMoreBtn }}
+        </button>
+        <button v-if="loadedItems.length > pageSize" type="button" class="btn" @click="scrollToTop">
+          {{ messages.list.backToTop }}
+        </button>
       </div>
     </template>
   </div>

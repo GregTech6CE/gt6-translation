@@ -39,6 +39,162 @@ export function isEraApplicableToLocale(locale: LocaleCode | undefined, config: 
   return targetLocale === configLocale;
 }
 
+interface CompiledApplyRule {
+  from: string;
+  to: string;
+  sortedExcludes: readonly string[];
+}
+
+interface CompiledNormalizeRule {
+  target: string;
+  sortedSources: readonly string[];
+  sortedExcludes: readonly string[];
+}
+
+interface CompiledAuditRule {
+  ruleId: string;
+  expected: string;
+  disallowed: readonly string[];
+  excludes: readonly string[];
+  longerOtherTargets: readonly string[];
+}
+
+interface CompiledEraPlan {
+  anyApplyRe: RegExp | null;
+  applyRules: readonly CompiledApplyRule[];
+  anyNormalizeRe: RegExp | null;
+  normalizeRules: readonly CompiledNormalizeRule[];
+  anyAuditDisallowedRe: RegExp | null;
+  auditRules: readonly CompiledAuditRule[];
+}
+
+const compiledPlanCache = new WeakMap<MojangErasConfig, Map<EraProfileId, CompiledEraPlan>>();
+
+function escapeRegExp(literal: string): string {
+  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildAnyMatchRegex(literals: Iterable<string>): RegExp | null {
+  const unique = [...new Set(literals)].filter((s) => s.length > 0);
+  if (unique.length === 0) return null;
+  unique.sort((a, b) => b.length - a.length);
+  return new RegExp(unique.map(escapeRegExp).join('|'));
+}
+
+function sortDescUnique(items: Iterable<string>): string[] {
+  return [...new Set(items)].filter((s) => s.length > 0).sort((a, b) => b.length - a.length);
+}
+
+function getCompiledEraPlan(config: MojangErasConfig, era: EraProfileId): CompiledEraPlan {
+  let byEra = compiledPlanCache.get(config);
+  if (!byEra) {
+    byEra = new Map();
+    compiledPlanCache.set(config, byEra);
+  }
+  const cached = byEra.get(era);
+  if (cached) return cached;
+
+  const applyRules: CompiledApplyRule[] = [];
+  const applyLiterals: string[] = [];
+  const normalizeRules: CompiledNormalizeRule[] = [];
+  const normalizeLiterals: string[] = [];
+  const protectedTargets: string[] = [];
+
+  for (const rule of config.rules) {
+    const target = rule.variants[era];
+    const sortedExcludes = sortDescUnique([...(rule.excludeSubstrings ?? []), ...protectedTargets]);
+
+    if (rule.canonical !== target && rule.canonical.length > 0) {
+      applyRules.push({ from: rule.canonical, to: target, sortedExcludes });
+      applyLiterals.push(rule.canonical);
+    }
+
+    const sources = new Set<string>();
+    if (rule.canonical !== target && rule.canonical.length > 0) sources.add(rule.canonical);
+    for (const variant of Object.values(rule.variants)) {
+      if (variant !== target && variant.length > 0) sources.add(variant);
+    }
+    if (sources.size > 0) {
+      const sortedSources = [...sources].sort((a, b) => b.length - a.length);
+      normalizeRules.push({ target, sortedSources, sortedExcludes });
+      for (const s of sortedSources) normalizeLiterals.push(s);
+    }
+
+    if (target.length > 0) protectedTargets.push(target);
+  }
+
+  const ruleTargets = config.rules.map((r) => r.variants[era]);
+  const auditRules: CompiledAuditRule[] = [];
+  const auditDisallowedLiterals: string[] = [];
+
+  for (let index = 0; index < config.rules.length; index++) {
+    const rule = config.rules[index]!;
+    const expected = rule.variants[era];
+    const disallowed = collectDisallowedForms(rule, era);
+    if (disallowed.length === 0) continue;
+    for (const bad of disallowed) auditDisallowedLiterals.push(bad);
+
+    const longerOtherTargets: string[] = [];
+    for (let otherIndex = 0; otherIndex < ruleTargets.length; otherIndex++) {
+      if (otherIndex === index) continue;
+      const otherTarget = ruleTargets[otherIndex]!;
+      if (
+        otherTarget.length > 0 &&
+        disallowed.some((bad) => otherTarget.length > bad.length && otherTarget.includes(bad))
+      ) {
+        longerOtherTargets.push(otherTarget);
+      }
+    }
+
+    auditRules.push({
+      ruleId: rule.id,
+      expected,
+      disallowed,
+      excludes: rule.excludeSubstrings ?? [],
+      longerOtherTargets,
+    });
+  }
+
+  const plan: CompiledEraPlan = {
+    anyApplyRe: buildAnyMatchRegex(applyLiterals),
+    applyRules,
+    anyNormalizeRe: buildAnyMatchRegex(normalizeLiterals),
+    normalizeRules,
+    anyAuditDisallowedRe: buildAnyMatchRegex(auditDisallowedLiterals),
+    auditRules,
+  };
+  byEra.set(era, plan);
+  return plan;
+}
+
+function replaceRespectingPreSortedExcludes(
+  text: string,
+  from: string,
+  to: string,
+  sortedExcludes: readonly string[],
+): string {
+  if (!text.includes(from)) return text;
+  if (sortedExcludes.length === 0) return text.replaceAll(from, to);
+
+  let working = text;
+  let protectedSlots: Array<{ token: string; literal: string }> | undefined;
+  for (let index = 0; index < sortedExcludes.length; index++) {
+    const literal = sortedExcludes[index]!;
+    if (!working.includes(literal)) continue;
+    const token = `\uE000ERA_${index}\uE001`;
+    if (!protectedSlots) protectedSlots = [];
+    protectedSlots.push({ token, literal });
+    working = working.replaceAll(literal, token);
+  }
+  if (!protectedSlots) return working.replaceAll(from, to);
+
+  working = working.replaceAll(from, to);
+  for (const { token, literal } of protectedSlots) {
+    working = working.replaceAll(token, literal);
+  }
+  return working;
+}
+
 function replaceRespectingExcludesWithTrace(
   text: string,
   from: string,
@@ -74,15 +230,6 @@ function replaceRespectingExcludesWithTrace(
     working = working.replaceAll(token, literal);
   }
   return { text: working, changed, protectedExcludes };
-}
-
-function replaceRespectingExcludes(
-  text: string,
-  from: string,
-  to: string,
-  excludeSubstrings: readonly string[] | undefined,
-): string {
-  return replaceRespectingExcludesWithTrace(text, from, to, excludeSubstrings).text;
 }
 
 /** 将一条规范中文字符串（`canonicalEra`）映射到指定 Mojang 时期档位，并记录命中的规则与排除保护。 */
@@ -129,14 +276,11 @@ export function applyEraProfile(
 ): string {
   if (!isEraApplicableToLocale(locale, config)) return text;
   if (era === config.canonicalEra || text.length === 0) return text;
+  const plan = getCompiledEraPlan(config, era);
+  if (!plan.anyApplyRe || !plan.anyApplyRe.test(text)) return text;
   let result = text;
-  const protectedTargets: string[] = [];
-  for (const rule of config.rules) {
-    const target = rule.variants[era];
-    const excludes =
-      protectedTargets.length > 0 ? [...(rule.excludeSubstrings ?? []), ...protectedTargets] : rule.excludeSubstrings;
-    result = replaceRespectingExcludes(result, rule.canonical, target, excludes);
-    if (target.length > 0) protectedTargets.push(target);
+  for (const rule of plan.applyRules) {
+    result = replaceRespectingPreSortedExcludes(result, rule.from, rule.to, rule.sortedExcludes);
   }
   return result;
 }
@@ -198,24 +342,65 @@ export function normalizeToEraProfile(
 ): string {
   if (!isEraApplicableToLocale(locale, config)) return text;
   if (text.length === 0) return text;
+  const plan = getCompiledEraPlan(config, era);
+  if (!plan.anyNormalizeRe || !plan.anyNormalizeRe.test(text)) return text;
   let result = text;
-  const protectedTargets: string[] = [];
-  for (const rule of config.rules) {
-    const target = rule.variants[era];
-    const excludes =
-      protectedTargets.length > 0 ? [...(rule.excludeSubstrings ?? []), ...protectedTargets] : rule.excludeSubstrings;
-    const sources = new Set<string>();
-    if (rule.canonical !== target) sources.add(rule.canonical);
-    for (const variant of Object.values(rule.variants)) {
-      if (variant !== target) sources.add(variant);
+  for (const rule of plan.normalizeRules) {
+    for (const from of rule.sortedSources) {
+      result = replaceRespectingPreSortedExcludes(result, from, rule.target, rule.sortedExcludes);
     }
-    const sortedSources = [...sources].sort((a, b) => b.length - a.length);
-    for (const from of sortedSources) {
-      result = replaceRespectingExcludes(result, from, target, excludes);
-    }
-    if (target.length > 0) protectedTargets.push(target);
   }
   return result;
+}
+
+/** 预绑定 `(era, config, locale)` 的批量时期映射函数，省去热循环内重复的 locale 归一化与计划查表。 */
+export function createEraApplier(
+  era: EraProfileId,
+  config: MojangErasConfig | undefined,
+  locale?: LocaleCode,
+): (text: string) => string {
+  if (!config || !isEraApplicableToLocale(locale, config) || era === config.canonicalEra) {
+    return (text) => text;
+  }
+  const plan = getCompiledEraPlan(config, era);
+  const anyRe = plan.anyApplyRe;
+  if (!anyRe) return (text) => text;
+  const rules = plan.applyRules;
+  return (text: string): string => {
+    if (text.length === 0 || !anyRe.test(text)) return text;
+    let result = text;
+    for (let i = 0; i < rules.length; i++) {
+      const rule = rules[i]!;
+      result = replaceRespectingPreSortedExcludes(result, rule.from, rule.to, rule.sortedExcludes);
+    }
+    return result;
+  };
+}
+
+/** 预绑定 `(era, config, locale)` 的批量时期归一化函数，省去热循环内重复的 locale 归一化与计划查表。 */
+export function createEraNormalizer(
+  era: EraProfileId,
+  config: MojangErasConfig | undefined,
+  locale?: LocaleCode,
+): (text: string) => string {
+  if (!config || !isEraApplicableToLocale(locale, config)) {
+    return (text) => text;
+  }
+  const plan = getCompiledEraPlan(config, era);
+  const anyRe = plan.anyNormalizeRe;
+  if (!anyRe) return (text) => text;
+  const rules = plan.normalizeRules;
+  return (text: string): string => {
+    if (text.length === 0 || !anyRe.test(text)) return text;
+    let result = text;
+    for (let i = 0; i < rules.length; i++) {
+      const rule = rules[i]!;
+      for (let s = 0; s < rule.sortedSources.length; s++) {
+        result = replaceRespectingPreSortedExcludes(result, rule.sortedSources[s]!, rule.target, rule.sortedExcludes);
+      }
+    }
+    return result;
+  };
 }
 
 /** 批量对键值表应用 Mojang 时期档位，返回新对象（不修改原对象）。 */
@@ -243,46 +428,51 @@ function collectDisallowedForms(rule: MojangEraRule, targetEra: EraProfileId): s
 
 /**
  * 审计目标语料是否存在跨时期混用（例如 `mc-1.7.10` 中残留「黏土」「荧石」「台阶」）。
- * 自动跳过 `excludeSubstrings` 中的合法例外词。
+ * 自动跳过 `excludeSubstrings` 中的合法例外词；预编译正则快路径跳过无敏感词的绝大多数条目。
  */
 export function auditEraConsistency(
-  entries: Readonly<Record<string, string>>,
+  entries: Readonly<Record<string, string>> | ReadonlyMap<string, string>,
   era: EraProfileId,
   config: MojangErasConfig,
   locale?: LocaleCode,
 ): EraAuditHit[] {
   if (!isEraApplicableToLocale(locale, config)) return [];
+  const plan = getCompiledEraPlan(config, era);
+  if (!plan.anyAuditDisallowedRe) return [];
+
   const hits: EraAuditHit[] = [];
-  const ruleTargets = config.rules.map((r) => r.variants[era]);
-  for (const [key, value] of Object.entries(entries)) {
-    for (let index = 0; index < config.rules.length; index++) {
-      const rule = config.rules[index]!;
-      const expected = rule.variants[era];
-      const disallowed = collectDisallowedForms(rule, era);
-      if (disallowed.length === 0) continue;
+  const anyRe = plan.anyAuditDisallowedRe;
+  const auditRules = plan.auditRules;
+  const pairs: Iterable<[string, string]> = entries instanceof Map ? entries.entries() : Object.entries(entries);
+
+  for (const [key, value] of pairs) {
+    if (!anyRe.test(value)) continue;
+    for (let index = 0; index < auditRules.length; index++) {
+      const rule = auditRules[index]!;
+      let hasCandidateBad = false;
+      for (let b = 0; b < rule.disallowed.length; b++) {
+        if (value.includes(rule.disallowed[b]!)) {
+          hasCandidateBad = true;
+          break;
+        }
+      }
+      if (!hasCandidateBad) continue;
 
       let masked = value;
-      for (const exclude of rule.excludeSubstrings ?? []) {
+      for (const exclude of rule.excludes) {
         if (masked.includes(exclude)) masked = masked.replaceAll(exclude, '');
       }
       // 跳过其他更具体规则在本时期合法的目标词（如 mc-1.12.2 下「地狱岩/地狱砖/地狱疣」合法而泛指「地狱」不合法）
-      for (let otherIndex = 0; otherIndex < ruleTargets.length; otherIndex++) {
-        if (otherIndex === index) continue;
-        const otherTarget = ruleTargets[otherIndex]!;
-        if (
-          otherTarget.length > 0 &&
-          disallowed.some((bad) => otherTarget.length > bad.length && otherTarget.includes(bad))
-        ) {
-          masked = masked.replaceAll(otherTarget, '');
-        }
+      for (const otherTarget of rule.longerOtherTargets) {
+        if (masked.includes(otherTarget)) masked = masked.replaceAll(otherTarget, '');
       }
       // 若包含当前规则自身的合法词，先遮蔽再检测残留
-      if (masked.includes(expected)) {
-        masked = masked.replaceAll(expected, '');
+      if (rule.expected.length > 0 && masked.includes(rule.expected)) {
+        masked = masked.replaceAll(rule.expected, '');
       }
-      for (const bad of disallowed) {
+      for (const bad of rule.disallowed) {
         if (masked.includes(bad)) {
-          hits.push({ key, ruleId: rule.id, found: bad, expected, value });
+          hits.push({ key, ruleId: rule.ruleId, found: bad, expected: rule.expected, value });
         }
       }
     }

@@ -86,12 +86,18 @@ export class JobRunner {
     const timer = createTimer('generate');
     const matcher = new Matcher(input.compiled);
     const candidatesByValue = new Map<string, Candidate[]>();
+    const seenByNs = new Map<number, Set<string>>();
 
     for (let start = 0; start < total; start += chunkSize) {
       checkCancelled();
       const end = Math.min(start + chunkSize, total);
       for (let index = start; index < end; index++) {
         const entry = entries[index]!;
+        const nsId = matcher.namespaceNode(entry.key).id;
+        let nsSeen = seenByNs.get(nsId);
+        if (!nsSeen) seenByNs.set(nsId, (nsSeen = new Set()));
+        if (nsSeen.has(entry.value)) continue;
+        nsSeen.add(entry.value);
         const matched = matcher.match(entry.key, entry.value);
         if (matched.candidates.length === 0) continue;
         let list = candidatesByValue.get(entry.value);

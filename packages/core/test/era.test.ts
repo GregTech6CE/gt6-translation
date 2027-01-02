@@ -5,6 +5,8 @@ import {
   applyEraProfile,
   applyEraProfileToEntries,
   auditEraConsistency,
+  createEraApplier,
+  createEraNormalizer,
   mojangErasSchema,
   normalizeToEraProfile,
   parseJson,
@@ -120,5 +122,29 @@ describe('Mojang 多时期译名档位 (#52)', () => {
         eras,
       ),
     ).toEqual([]);
+  });
+
+  it('createEraApplier / createEraNormalizer 与 Map 审计快路径和标准接口完全一致', () => {
+    const apply1710 = createEraApplier('mc-1.7.10', eras, 'zh_cn');
+    const normalize120 = createEraNormalizer('mc-1.20.1+', eras, 'zh_cn');
+    const applyJa = createEraApplier('mc-1.7.10', eras, 'ja_jp');
+
+    for (const sample of ['褐色黏土', '下界合金锭', '下界下界石英矿石', '铁锭', '史莱姆球', '']) {
+      expect(apply1710(sample)).toBe(applyEraProfile(sample, 'mc-1.7.10', eras, 'zh_cn'));
+      expect(normalize120(sample)).toBe(normalizeToEraProfile(sample, 'mc-1.20.1+', eras, 'zh_cn'));
+      expect(applyJa(sample)).toBe(sample);
+    }
+
+    const mapAudit = auditEraConsistency(
+      new Map([
+        ['ok', '下界之星'],
+        ['badClay', '褐色黏土'],
+        ['clean', '精炼铁锭'],
+      ]),
+      'mc-1.7.10',
+      eras,
+      'zh_cn',
+    );
+    expect(mapAudit.map((h) => h.key)).toEqual(['badClay']);
   });
 });

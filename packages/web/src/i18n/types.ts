@@ -116,6 +116,7 @@ export interface I18nMessages {
     dedupApplied: string;
     oreAliasRule: string;
     jaNoAutoDedupNote: string;
+    stepsSummary: string;
   };
   lab: {
     gt6ceCardTitle: string;
@@ -170,6 +171,9 @@ export interface I18nMessages {
     addonEnabled: string;
     addonDisabled: string;
     addonEntries: string;
+    compareOptionEra: string;
+    compareOptionTw: string;
+    diffSummary: string;
   };
   kb: {
     title: string;
@@ -190,5 +194,14 @@ export interface I18nMessages {
     colMeta: string;
     colKeys: string;
     emptyKb: string;
+    recordSummary: string;
+  };
+  list: {
+    loadedSummary: string;
+    loadingMore: string;
+    loadMoreBtn: string;
+    scrollHint: string;
+    allLoaded: string;
+    backToTop: string;
   };
 }

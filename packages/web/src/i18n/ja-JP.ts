@@ -119,6 +119,7 @@ export const jaJPMessages: I18nMessages = {
     oreAliasRule: '鉱石別称ルール',
     jaNoAutoDedupNote:
       '日本語では助詞「の」で結合するため、中国語向けの末尾重複除去スロット（.ore/.dust/.rock）は自動生成されません。',
+    stepsSummary: '実行ステップ（{count} 件）',
   },
   lab: {
     gt6ceCardTitle: 'Track A · GT6CE NameExpr AST ライブ評価',
@@ -178,6 +179,9 @@ export const jaJPMessages: I18nMessages = {
     addonEnabled: '有効',
     addonDisabled: '無効',
     addonEntries: '件の拡張エントリ',
+    compareOptionEra: 'zh_cn（時代比較）',
+    compareOptionTw: 'zh_tw（地域変種 regionVariants）',
+    diffSummary: '差分 {total} 件 · 除外保護 {protected} 件（{ms} ms）',
   },
   kb: {
     title: '用語知識ベース（読み取り専用）',
@@ -199,5 +203,14 @@ export const jaJPMessages: I18nMessages = {
     colMeta: '採用ロック / パターン / 別称',
     colKeys: '紐付けキー',
     emptyKb: '一致する知識ベースレコードがありません',
+    recordSummary: '全 {total} 件 · 素材 {m} / 用語 {g} / エンティティ {e}（{ms} ms）',
+  },
+  list: {
+    loadedSummary: '{loaded} / {total} 件を表示中',
+    loadingMore: 'さらに読み込み中…',
+    loadMoreBtn: 'もっと見る',
+    scrollHint: '下にスクロールすると自動で読み込みます',
+    allLoaded: '全 {total} 件を読み込みました',
+    backToTop: '先頭へ戻る',
   },
 };

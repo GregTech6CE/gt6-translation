@@ -75,6 +75,8 @@ export function candidateViews(compiled: CompiledProject, candidates: Candidate[
 export class Matcher {
   private readonly compiled: CompiledProject;
   private readonly tokenCache = new Map<string, string[]>();
+  private readonly stack: MatchState[] = [];
+  private readonly childrenScratch: Array<MatchState | undefined> = [];
   private lastNamespace = '';
   private lastNode: NamespaceNode;
 
@@ -112,7 +114,7 @@ export class Matcher {
       const next = node.children.get(key[index]!);
       if (!next) break;
       node = next;
-      if (node.patterns) {
+      if (node.terminal) {
         bestNode = node;
         bestLength = index + 1;
       }
@@ -236,182 +238,276 @@ export class Matcher {
     budget: { steps: number; max: number; exceeded: boolean },
     label: string,
   ): void {
-    const ops = pattern.ops;
-    const tokenCount = tokens.length;
-    const stack: MatchState[] = [];
     if (addStep) addStep({ stage: 'pattern', message: label, data: { min: pattern.min, max: pattern.max } });
+    // 非追踪模式下对多操作 pattern 启用 (opIndex, position) 死状态记忆化，
+    // 将多连续 LEX 槽位的失败回溯最坏复杂度从指数压为多项式 O(n · |ops|)。
+    const deadStates = !addStep && pattern.ops.length >= 4 && tokens.length >= 2 ? new Set<number>() : undefined;
+    this.executeFrom(pattern, tokens, key, candidates, addStep, budget, label, deadStates, 0, 0, 0, 0);
+  }
 
-    const executeFrom = (opIndex: number, position: number, stackPointer: number, minStackPointer: number): void => {
-      if (budget.exceeded) return;
-      if (budget.max > 0 && ++budget.steps > budget.max) {
-        budget.exceeded = true;
-        if (addStep) {
-          addStep({
-            stage: 'reject',
-            message: label,
-            data: { reason: 'search-budget-exceeded', maxSearchSteps: budget.max },
-          });
-        }
-        return;
-      }
-      if (opIndex === ops.length) {
-        if (position !== tokenCount || stackPointer === 0) return;
-        const result = stack[stackPointer - 1];
-        if (!result || !this.compiled.model.gens[result.generatorId]?.completed) return;
-        const candidate: Candidate = {
-          target: result.target,
-          namespace: result.namespace,
-          idx: result.idx,
-          generatorId: result.generatorId,
-          rule: result.rule,
-          combo: result.combo,
-        };
-        candidates.push(candidate);
-        if (addStep) {
-          addStep({
-            stage: 'emit',
-            message: result.target,
-            data: {
-              namespace: result.namespace,
-              generator: this.compiled.model.gens[result.generatorId]?.group,
-              generatorId: result.generatorId,
-              rule: result.rule,
-              combo: result.combo,
-            },
-          });
-        }
-        return;
-      }
-
-      const op = ops[opIndex]!;
-      if (op.kind === 'lit') {
-        if (position < tokenCount && tokens[position] === op.token) {
-          if (addStep) addStep({ stage: 'lit', message: op.token, data: { position } });
-          executeFrom(opIndex + 1, position + 1, stackPointer, minStackPointer);
-        }
-        return;
-      }
-
-      if (op.kind === 'lex') {
-        const root = this.compiled.lexicon.trie.get(op.groupId);
-        if (!root) return;
-        let node = root;
-        let cursor = position;
-        while (cursor < tokenCount) {
-          const next = node.children.get(tokens[cursor]!);
-          if (!next) return;
-          node = next;
-          cursor++;
-
-          if (!node.entries) continue;
-          const remaining = tokenCount - cursor;
-          const remMin = pattern.rem.min[opIndex + 1] ?? 0;
-          const remMax = pattern.rem.max[opIndex + 1] ?? 0;
-          if (remaining < remMin || remaining > remMax) continue;
-
-          for (const entry of node.entries) {
-            if (op.allowedGenerator !== undefined && entry.generatorId !== op.allowedGenerator) continue;
-            if (entry.namespace && !key.startsWith(entry.namespace)) continue;
-            if (addStep) {
-              addStep({
-                stage: 'lex',
-                message: entry.terms.join(' '),
-                data: {
-                  group: this.compiled.model.groupArr[entry.groupId],
-                  terms: entry.terms,
-                  target: entry.target,
-                  namespace: entry.namespace,
-                  generator: this.compiled.model.gens[entry.generatorId]?.group,
-                  generatorId: entry.generatorId,
-                  rule: entry.rule,
-                  combo: entry.combo,
-                  position,
-                },
-              });
-            }
-            stack[stackPointer] = {
-              target: entry.target,
-              namespace: entry.namespace,
-              idx: entry.index,
-              generatorId: entry.generatorId,
-              rule: entry.rule,
-              combo: entry.combo,
-            };
-            executeFrom(opIndex + 1, cursor, stackPointer + 1, stackPointer);
-            if (budget.exceeded) return;
-          }
-        }
-        return;
-      }
-
-      const meta = op.meta;
-      const slotOccurrences = meta.slotOrder.length;
-      if (stackPointer < slotOccurrences) return;
-      const base = stackPointer - slotOccurrences;
-      const children = Array.from({ length: meta.slotCount }, () => undefined as MatchState | undefined);
-      for (let occurrence = 0; occurrence < slotOccurrences; occurrence++) {
-        const slot = meta.slotOrder[occurrence]!;
-        children[slot] = stack[base + occurrence];
-      }
-
-      let namespace = meta.namespace;
-      let valid = true;
-      for (let slot = 0; slot < meta.slotCount; slot++) {
-        const child = children[slot];
-        if (!child) {
-          valid = false;
-          break;
-        }
-        const combined = this.compiled.model.combineNs(namespace, child.namespace);
-        if (combined === null) {
-          valid = false;
-          break;
-        }
-        namespace = combined;
-      }
-      if (!valid) return;
-
-      let combo = 0;
-      for (let slot = 0; slot < meta.slotCount; slot++) {
-        combo = combo * meta.subSizes[slot]! + children[slot]!.idx;
-      }
-
-      let target = '';
-      for (const part of meta.tgtParts) {
-        target += typeof part === 'number' ? children[part]!.target : part;
-      }
-
-      const result: MatchState = {
-        target,
-        namespace,
-        idx: meta.base + combo,
-        generatorId: meta.generatorId,
-        rule: meta.rule,
-        combo,
-      };
+  private executeFrom(
+    pattern: CompiledPattern,
+    tokens: string[],
+    key: string,
+    candidates: Candidate[],
+    addStep: ((step: TraceStep) => void) | undefined,
+    budget: { steps: number; max: number; exceeded: boolean },
+    label: string,
+    deadStates: Set<number> | undefined,
+    opIndex: number,
+    position: number,
+    stackPointer: number,
+    minStackPointer: number,
+  ): void {
+    if (budget.exceeded) return;
+    if (budget.max > 0 && ++budget.steps > budget.max) {
+      budget.exceeded = true;
       if (addStep) {
         addStep({
-          stage: 'reduce',
-          message: `${this.compiled.model.gens[meta.generatorId]?.group ?? '?'}:${meta.rule}`,
+          stage: 'reject',
+          message: label,
+          data: { reason: 'search-budget-exceeded', maxSearchSteps: budget.max },
+        });
+      }
+      return;
+    }
+
+    const ops = pattern.ops;
+    const tokenCount = tokens.length;
+    if (opIndex === ops.length) {
+      if (position !== tokenCount || stackPointer === 0) return;
+      const result = this.stack[stackPointer - 1];
+      if (!result || !this.compiled.model.gens[result.generatorId]?.completed) return;
+      const candidate: Candidate = {
+        target: result.target,
+        namespace: result.namespace,
+        idx: result.idx,
+        generatorId: result.generatorId,
+        rule: result.rule,
+        combo: result.combo,
+      };
+      candidates.push(candidate);
+      if (addStep) {
+        addStep({
+          stage: 'emit',
+          message: result.target,
           data: {
-            target,
-            namespace,
-            combo,
-            idx: result.idx,
-            slots: meta.slotOrder,
+            namespace: result.namespace,
+            generator: this.compiled.model.gens[result.generatorId]?.group,
+            generatorId: result.generatorId,
+            rule: result.rule,
+            combo: result.combo,
           },
         });
       }
+      return;
+    }
 
-      const saved = base < minStackPointer ? stack.slice(base, minStackPointer) : null;
-      stack[base] = result;
-      executeFrom(opIndex + 1, position, base + 1, minStackPointer);
-      if (saved) {
-        for (let index = 0; index < saved.length; index++) stack[base + index] = saved[index]!;
+    const stateKey = deadStates ? (opIndex << 8) | position : -1;
+    if (deadStates && deadStates.has(stateKey)) return;
+    const beforeCandidates = candidates.length;
+
+    const op = ops[opIndex]!;
+    if (op.kind === 'lit') {
+      if (position < tokenCount && tokens[position] === op.token) {
+        if (addStep) addStep({ stage: 'lit', message: op.token, data: { position } });
+        this.executeFrom(
+          pattern,
+          tokens,
+          key,
+          candidates,
+          addStep,
+          budget,
+          label,
+          deadStates,
+          opIndex + 1,
+          position + 1,
+          stackPointer,
+          minStackPointer,
+        );
       }
-    };
+      if (deadStates && !budget.exceeded && candidates.length === beforeCandidates) deadStates.add(stateKey);
+      return;
+    }
 
-    executeFrom(0, 0, 0, 0);
+    if (op.kind === 'lex') {
+      const root = this.compiled.lexicon.trie.get(op.groupId);
+      if (!root) {
+        if (deadStates && !budget.exceeded) deadStates.add(stateKey);
+        return;
+      }
+      let node = root;
+      let cursor = position;
+      const remMin = pattern.rem.min[opIndex + 1] ?? 0;
+      const remMax = pattern.rem.max[opIndex + 1] ?? 0;
+      while (cursor < tokenCount) {
+        const next = node.children.get(tokens[cursor]!);
+        if (!next) break;
+        node = next;
+        cursor++;
+
+        if (!node.entries) continue;
+        const remaining = tokenCount - cursor;
+        if (remaining < remMin || remaining > remMax) continue;
+
+        for (let ei = 0; ei < node.entries.length; ei++) {
+          const entry = node.entries[ei]!;
+          if (op.allowedGenerator !== undefined && entry.generatorId !== op.allowedGenerator) continue;
+          if (entry.namespace && !key.startsWith(entry.namespace)) continue;
+          if (addStep) {
+            addStep({
+              stage: 'lex',
+              message: entry.terms.join(' '),
+              data: {
+                group: this.compiled.model.groupArr[entry.groupId],
+                terms: entry.terms,
+                target: entry.target,
+                namespace: entry.namespace,
+                generator: this.compiled.model.gens[entry.generatorId]?.group,
+                generatorId: entry.generatorId,
+                rule: entry.rule,
+                combo: entry.combo,
+                position,
+              },
+            });
+          }
+          this.stack[stackPointer] = {
+            target: entry.target,
+            namespace: entry.namespace,
+            idx: entry.index,
+            generatorId: entry.generatorId,
+            rule: entry.rule,
+            combo: entry.combo,
+          };
+          this.executeFrom(
+            pattern,
+            tokens,
+            key,
+            candidates,
+            addStep,
+            budget,
+            label,
+            deadStates,
+            opIndex + 1,
+            cursor,
+            stackPointer + 1,
+            stackPointer,
+          );
+          if (budget.exceeded) return;
+        }
+      }
+      if (deadStates && !budget.exceeded && candidates.length === beforeCandidates) deadStates.add(stateKey);
+      return;
+    }
+
+    const meta = op.meta;
+    if (meta.namespace && !key.startsWith(meta.namespace)) {
+      if (deadStates && !budget.exceeded) deadStates.add(stateKey);
+      return;
+    }
+    const slotOccurrences = meta.slotOrder.length;
+    if (stackPointer < slotOccurrences) return;
+    const base = stackPointer - slotOccurrences;
+
+    let namespace: string | null = meta.namespace;
+    let combo = 0;
+    let target = '';
+
+    if (meta.slotCount === 1) {
+      const child0 = this.stack[base];
+      if (!child0) return;
+      namespace = this.compiled.model.combineNs(namespace, child0.namespace);
+      if (namespace === null) return;
+      combo = child0.idx;
+      const tgtParts = meta.tgtParts;
+      for (let p = 0; p < tgtParts.length; p++) {
+        const part = tgtParts[p]!;
+        target += typeof part === 'number' ? child0.target : part;
+      }
+    } else if (meta.slotCount === 2) {
+      let c0: MatchState | undefined;
+      let c1: MatchState | undefined;
+      for (let occurrence = 0; occurrence < slotOccurrences; occurrence++) {
+        const slot = meta.slotOrder[occurrence]!;
+        if (slot === 0) c0 = this.stack[base + occurrence];
+        else c1 = this.stack[base + occurrence];
+      }
+      if (!c0 || !c1) return;
+      namespace = this.compiled.model.combineNs(namespace, c0.namespace);
+      if (namespace === null) return;
+      namespace = this.compiled.model.combineNs(namespace, c1.namespace);
+      if (namespace === null) return;
+      combo = c0.idx * meta.subSizes[1]! + c1.idx;
+      const tgtParts = meta.tgtParts;
+      for (let p = 0; p < tgtParts.length; p++) {
+        const part = tgtParts[p]!;
+        target += typeof part === 'number' ? (part === 0 ? c0.target : c1.target) : part;
+      }
+    } else {
+      const children = this.childrenScratch;
+      for (let slot = 0; slot < meta.slotCount; slot++) children[slot] = undefined;
+      for (let occurrence = 0; occurrence < slotOccurrences; occurrence++) {
+        const slot = meta.slotOrder[occurrence]!;
+        children[slot] = this.stack[base + occurrence];
+      }
+      for (let slot = 0; slot < meta.slotCount; slot++) {
+        const child = children[slot];
+        if (!child) return;
+        namespace = this.compiled.model.combineNs(namespace, child.namespace);
+        if (namespace === null) return;
+      }
+      for (let slot = 0; slot < meta.slotCount; slot++) {
+        combo = combo * meta.subSizes[slot]! + children[slot]!.idx;
+      }
+      const tgtParts = meta.tgtParts;
+      for (let p = 0; p < tgtParts.length; p++) {
+        const part = tgtParts[p]!;
+        target += typeof part === 'number' ? children[part]!.target : part;
+      }
+    }
+
+    const result: MatchState = {
+      target,
+      namespace,
+      idx: meta.base + combo,
+      generatorId: meta.generatorId,
+      rule: meta.rule,
+      combo,
+    };
+    if (addStep) {
+      addStep({
+        stage: 'reduce',
+        message: `${this.compiled.model.gens[meta.generatorId]?.group ?? '?'}:${meta.rule}`,
+        data: {
+          target,
+          namespace,
+          combo,
+          idx: result.idx,
+          slots: meta.slotOrder,
+        },
+      });
+    }
+
+    const saved = base < minStackPointer ? this.stack.slice(base, minStackPointer) : null;
+    this.stack[base] = result;
+    this.executeFrom(
+      pattern,
+      tokens,
+      key,
+      candidates,
+      addStep,
+      budget,
+      label,
+      deadStates,
+      opIndex + 1,
+      position,
+      base + 1,
+      minStackPointer,
+    );
+    if (saved) {
+      for (let index = 0; index < saved.length; index++) this.stack[base + index] = saved[index]!;
+    }
+    if (deadStates && !budget.exceeded && candidates.length === beforeCandidates) deadStates.add(stateKey);
   }
 }
 
