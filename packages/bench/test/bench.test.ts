@@ -61,6 +61,14 @@ describe('@gt6tg/bench 确定性生成器、统计工具与冒烟校验', () => 
     expect(ceEntry.status).toBe('ok');
     expect(ceEntry.parity?.ok).toBe(true);
     expect(ceEntry.parity?.outputKeys).toBe(1000);
+
+    // 显式校验无兄弟仓离线回退路径（CI 环境）下三语 100% 求值成功
+    const ceOffline = buildGt6ceTemplateScenario(repoRoot, 500, { forceOffline: true });
+    for (const loc of ['en_us', 'zh_cn', 'ja_jp'] as const) {
+      const offlineEntry = runGt6ceNameExprNodeMainBench(ceOffline, loc, { warmup: 0, runs: 1 });
+      expect(offlineEntry.parity?.ok, `offline ${loc}`).toBe(true);
+      expect(offlineEntry.parity?.outputKeys, `offline ${loc}`).toBe(500);
+    }
   }, 30_000);
 
   it('Browser Worker runner 辅助函数与 results/latest.json schema 一致', () => {

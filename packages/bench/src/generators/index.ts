@@ -399,10 +399,12 @@ export function loadGt6KbScenario(repoRoot = findRepoRoot()): Gt6KbScenarioDatas
 export function buildGt6ceTemplateScenario(
   repoRoot = findRepoRoot(),
   expressionCount = 20_000,
+  options: { forceOffline?: boolean } = {},
 ): Gt6ceTemplateScenarioDataset {
   const { kb, sha256: kbHash } = loadRepoKnowledgeBase(repoRoot);
   const siblingLangDir = resolve(repoRoot, '../GregTech6CE/core/src/main/resources/assets/gt6ce/lang');
   const hasSibling =
+    !options.forceOffline &&
     existsSync(join(siblingLangDir, 'en_us.json')) &&
     existsSync(join(siblingLangDir, 'zh_cn.json')) &&
     existsSync(join(siblingLangDir, 'ja_jp.json'));
@@ -426,9 +428,16 @@ export function buildGt6ceTemplateScenario(
       'item.gt6ce.crushed': 'Crushed %s Ore',
       'item.gt6ce.rock_gt': '%s bearing Rock',
       'item.gt6ce.rock_gt.stone': '%s Rock',
+      'item.gt6ce.ore_raw': 'Raw %s Ore',
+      'item.gt6ce.gear_gt': '%s Gear',
+      'item.gt6ce.wire_fine': 'Fine %s Wire',
       'block.gt6ce.ore': '%s Ore',
       'block.gt6ce.ore.native': 'Native %s Ore',
+      'block.gt6ce.ore_small': 'Small %s Ore',
+      'block.gt6ce.ore_small.native': 'Small Native %s Ore',
       'block.gt6ce.ore_hosted': '%1$s %2$s',
+      'block.gt6ce.ore_unidentified': 'Unidentified Ore',
+      'block.minecraft.gravel': 'Gravel',
       'oredict.platePaper': 'Cardboard',
     };
     const zhCn: Record<string, string> = {
@@ -442,9 +451,16 @@ export function buildGt6ceTemplateScenario(
       'item.gt6ce.crushed': '粉碎%s矿石',
       'item.gt6ce.rock_gt': '含%s岩石',
       'item.gt6ce.rock_gt.stone': '%s岩石',
+      'item.gt6ce.ore_raw': '粗%s矿',
+      'item.gt6ce.gear_gt': '%s齿轮',
+      'item.gt6ce.wire_fine': '细%s导线',
       'block.gt6ce.ore': '%s矿石',
       'block.gt6ce.ore.native': '原生%s矿石',
+      'block.gt6ce.ore_small': '小型%s矿石',
+      'block.gt6ce.ore_small.native': '小型原生%s矿石',
       'block.gt6ce.ore_hosted': '%1$s%2$s',
+      'block.gt6ce.ore_unidentified': '未知矿石',
+      'block.minecraft.gravel': '沙砾',
       'oredict.platePaper': '纸板',
     };
     const jaJp: Record<string, string> = {
@@ -458,9 +474,16 @@ export function buildGt6ceTemplateScenario(
       'item.gt6ce.crushed': '粉砕された%s鉱石',
       'item.gt6ce.rock_gt': '%sを含む岩',
       'item.gt6ce.rock_gt.stone': '%sの岩',
+      'item.gt6ce.ore_raw': '%sの原石',
+      'item.gt6ce.gear_gt': '%sの歯車',
+      'item.gt6ce.wire_fine': '細い%sワイヤー',
       'block.gt6ce.ore': '%s鉱石',
       'block.gt6ce.ore.native': '自然%s鉱石',
+      'block.gt6ce.ore_small': '小型%s鉱石',
+      'block.gt6ce.ore_small.native': '小型自然%s鉱石',
       'block.gt6ce.ore_hosted': '%1$sの%2$s',
+      'block.gt6ce.ore_unidentified': '未確認鉱石',
+      'block.minecraft.gravel': '砂利',
       'oredict.platePaper': '厚紙',
     };
     for (const mat of kb.materials) {

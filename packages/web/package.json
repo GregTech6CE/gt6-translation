@@ -10,7 +10,7 @@
     "build": "vue-tsc --noEmit && vite build",
     "build:node": "vue-tsc --noEmit && vite build --mode node",
     "typecheck": "vue-tsc --noEmit",
-    "test": "tsx --test test/*.test.ts",
+    "test": "node ../node/node_modules/tsx/dist/cli.mjs --test test/*.test.ts",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
