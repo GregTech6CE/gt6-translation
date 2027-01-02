@@ -147,9 +147,22 @@ export function generateFromEntries(
   const candidatesByValue = new Map<string, Candidate[]>();
   const matchOptions = options.maxSearchSteps !== undefined ? { maxSearchSteps: options.maxSearchSteps } : undefined;
   let budgetExceededKeys = 0;
+  // compileProject 已将所有模型与词法命名空间注册为 NamespaceNode 终结节点，
+  // 同一 (namespaceNode.id, value) 具有完全等价的匹配候选，命中缓存即可跳过重复回溯。
+  const seenByNs = new Map<number, Map<string, boolean>>();
 
   for (const entry of sourceEntries) {
+    const nsId = matcher.namespaceNode(entry.key).id;
+    let nsSeen = seenByNs.get(nsId);
+    if (!nsSeen) seenByNs.set(nsId, (nsSeen = new Map()));
+    const prevExceeded = nsSeen.get(entry.value);
+    if (prevExceeded !== undefined) {
+      if (prevExceeded) budgetExceededKeys++;
+      continue;
+    }
+
     const matched = matcher.match(entry.key, entry.value, matchOptions);
+    nsSeen.set(entry.value, matched.budgetExceeded);
     if (matched.budgetExceeded) budgetExceededKeys++;
     if (matched.candidates.length === 0) continue;
     let list = candidatesByValue.get(entry.value);

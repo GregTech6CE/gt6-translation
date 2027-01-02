@@ -119,6 +119,7 @@ export const enUSMessages: I18nMessages = {
     oreAliasRule: 'Ore Alias Override',
     jaNoAutoDedupNote:
       'Japanese separates nouns with particle "の", so Chinese auto-dedup slots (.ore/.dust/.rock) are disabled.',
+    stepsSummary: 'Steps ({count})',
   },
   lab: {
     gt6ceCardTitle: 'Track A · Live GT6CE NameExpr AST Evaluator',
@@ -180,6 +181,9 @@ export const enUSMessages: I18nMessages = {
     addonEnabled: 'Enabled',
     addonDisabled: 'Disabled',
     addonEntries: 'addon entries',
+    compareOptionEra: 'zh_cn (Era Compare)',
+    compareOptionTw: 'zh_tw (Regional Variants)',
+    diffSummary: '{total} diff · {protected} protected ({ms} ms)',
   },
   kb: {
     title: 'Read-Only Knowledge Base Browser',
@@ -201,5 +205,14 @@ export const enUSMessages: I18nMessages = {
     colMeta: 'Admission / Pattern / Aliases',
     colKeys: 'Bound Keys',
     emptyKb: 'No matching KB records',
+    recordSummary: '{total} records · {m}M / {g}G / {e}E ({ms} ms)',
+  },
+  list: {
+    loadedSummary: 'Loaded {loaded} / {total}',
+    loadingMore: 'Loading more…',
+    loadMoreBtn: 'Load More',
+    scrollHint: 'Scroll down to load more automatically',
+    allLoaded: 'All {total} entries loaded',
+    backToTop: 'Back to top',
   },
 };

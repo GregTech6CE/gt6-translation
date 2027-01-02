@@ -19,10 +19,10 @@ import type { ProjectConfigV2 } from '../types/config.ts';
 import type { LangEntry } from '../types/lang.ts';
 import type { TimingReport } from '../types/timing.ts';
 import {
-  applyEraProfile,
   applyEraProfileWithTrace,
   auditEraConsistency,
-  normalizeToEraProfile,
+  createEraApplier,
+  createEraNormalizer,
   normalizeToEraProfileWithTrace,
   type EraAuditHit,
   type EraTransformTrace,
@@ -42,7 +42,6 @@ import type {
   KnowledgeBase,
   LocaleCode,
   MaterialRecord,
-  MojangErasConfig,
 } from './types.ts';
 
 /** 1.7.10 宿岩矿石前缀兜底表（仅保留未收录于 `glossary.jsonl` 的 4 个遗留别称；其余全部直接读取 `glossary.jsonl`）。 */
@@ -329,14 +328,6 @@ export function compareGt6LangKeys(a: string, b: string): number {
   if (propA < propB) return -1;
   if (propA > propB) return 1;
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function applyEra(text: string, era: EraProfileId, eras: MojangErasConfig | undefined, locale: string): string {
-  return eras === undefined ? text : applyEraProfile(text, era, eras, locale);
-}
-
-function normalizeEra(text: string, era: EraProfileId, eras: MojangErasConfig | undefined, locale: string): string {
-  return eras === undefined ? text : normalizeToEraProfile(text, era, eras, locale);
 }
 
 function applyDedupWithInfo(
@@ -1035,6 +1026,8 @@ export function generateGt6Lang(
   const era: EraProfileId = options.era ?? 'mc-1.7.10';
   const locale = normalizeLocaleCode(options.region ?? options.locale);
   const eras = knowledgeBase.mojangEras;
+  const applyEraFast = createEraApplier(era, eras, locale);
+  const normalizeEraFast = createEraNormalizer(era, eras, locale);
   const idx = buildKbIndexes(knowledgeBase, options.locale, options.region);
   timer.mark('index');
 
@@ -1053,7 +1046,7 @@ export function generateGt6Lang(
     if (entry.value === '') {
       const fromOverlay = options.overlayMap?.get(entry.key) ?? options.overlayMap?.get(rawKey);
       if (fromOverlay !== undefined && fromOverlay !== '') {
-        output.set(entry.key, normalizeEra(fromOverlay, era, eras, locale));
+        output.set(entry.key, normalizeEraFast(fromOverlay));
       } else {
         output.set(entry.key, '');
       }
@@ -1062,7 +1055,7 @@ export function generateGt6Lang(
     }
     const direct = idx.directGt6.get(rawKey);
     if (direct !== undefined) {
-      let resolvedDirect = applyEra(direct.text, era, eras, locale);
+      let resolvedDirect = applyEraFast(direct.text);
       if (entry.value.endsWith(': ') && !resolvedDirect.endsWith(': ') && !resolvedDirect.endsWith(':')) {
         resolvedDirect = `${resolvedDirect}: `;
       }
@@ -1078,7 +1071,7 @@ export function generateGt6Lang(
           locale: options.locale ?? 'zh_cn',
           region: options.region,
         }).text;
-        output.set(entry.key, applyEra(prefixText, era, eras, locale));
+        output.set(entry.key, applyEraFast(prefixText));
         directKb++;
         continue;
       }
@@ -1087,7 +1080,7 @@ export function generateGt6Lang(
     if (rawKey.startsWith('gt.material.')) {
       const derivedMat = resolveMaterialName(rawKey.slice('gt.material.'.length), idx);
       if (derivedMat !== undefined) {
-        output.set(entry.key, applyEra(derivedMat.text, era, eras, locale));
+        output.set(entry.key, applyEraFast(derivedMat.text));
         directKb++;
         continue;
       }
@@ -1096,7 +1089,7 @@ export function generateGt6Lang(
     if (rawKey.startsWith('oredict.')) {
       const synth = synthesizeOredictDetailed(rawKey, entry.value, idx);
       if (synth !== undefined) {
-        output.set(entry.key, applyEra(synth.text, era, eras, locale));
+        output.set(entry.key, applyEraFast(synth.text));
         oredictSynthesized++;
         continue;
       }
@@ -1116,7 +1109,7 @@ export function generateGt6Lang(
       if (!templateRes.unknown.has(entry.key)) {
         const val = templateRes.output.get(entry.key);
         if (val !== undefined) {
-          output.set(entry.key, normalizeEra(val, era, eras, locale));
+          output.set(entry.key, normalizeEraFast(val));
           templateMatched++;
           continue;
         }
@@ -1136,7 +1129,7 @@ export function generateGt6Lang(
     const fromOverlay = overlayMap?.get(entry.key) ?? overlayMap?.get(rawKey);
     if (fromOverlay !== undefined) {
       // written.book.* 书页按原文保留，其余走双向时期档位归一化
-      const finalVal = rawKey.startsWith('written.book.') ? fromOverlay : normalizeEra(fromOverlay, era, eras, locale);
+      const finalVal = rawKey.startsWith('written.book.') ? fromOverlay : normalizeEraFast(fromOverlay);
       output.set(entry.key, finalVal);
       overlayMatched++;
       continue;
@@ -1144,7 +1137,7 @@ export function generateGt6Lang(
 
     const fromLegacy = options.fallbackLegacyMap?.get(entry.key) ?? options.fallbackLegacyMap?.get(rawKey);
     if (fromLegacy !== undefined) {
-      output.set(entry.key, normalizeEra(fromLegacy, era, eras, locale));
+      output.set(entry.key, normalizeEraFast(fromLegacy));
       overlayMatched++;
       continue;
     }
@@ -1159,7 +1152,7 @@ export function generateGt6Lang(
       const normalizedKey = overlayKey.startsWith('S:') ? overlayKey : `S:${overlayKey}`;
       if (!output.has(normalizedKey)) {
         const rawKey = stripS(normalizedKey);
-        const finalVal = rawKey.startsWith('written.book.') ? overlayVal : normalizeEra(overlayVal, era, eras, locale);
+        const finalVal = rawKey.startsWith('written.book.') ? overlayVal : normalizeEraFast(overlayVal);
         output.set(normalizedKey, finalVal);
         overlayMatched++;
       }
@@ -1174,8 +1167,7 @@ export function generateGt6Lang(
       const normalizedKey = addonKey.startsWith('S:') ? addonKey : `S:${addonKey}`;
       if (!output.has(normalizedKey)) {
         const rawKey = stripS(normalizedKey);
-        const finalVal =
-          shouldNormalize && !rawKey.startsWith('written.book.') ? normalizeEra(addonVal, era, eras, locale) : addonVal;
+        const finalVal = shouldNormalize && !rawKey.startsWith('written.book.') ? normalizeEraFast(addonVal) : addonVal;
         output.set(normalizedKey, finalVal);
         if (shouldNormalize && !rawKey.startsWith('written.book.')) {
           auditAddonKeys.push(normalizedKey);
@@ -1189,17 +1181,17 @@ export function generateGt6Lang(
   // Audit era consistency on non-book, non-unknown core + era-normalized addon entries
   let eraAuditHits: EraAuditHit[] = [];
   if (eras !== undefined) {
-    const auditTarget: Record<string, string> = {};
+    const auditTarget = new Map<string, string>();
     for (const entry of sourceEntries) {
       if (unknown.has(entry.key)) continue;
       const rawKey = stripS(entry.key);
       if (rawKey.startsWith('written.book.')) continue;
       const val = output.get(entry.key);
-      if (val !== undefined) auditTarget[rawKey] = val;
+      if (val !== undefined) auditTarget.set(rawKey, val);
     }
     for (const addonKey of auditAddonKeys) {
       const val = output.get(addonKey);
-      if (val !== undefined) auditTarget[stripS(addonKey)] = val;
+      if (val !== undefined) auditTarget.set(stripS(addonKey), val);
     }
     eraAuditHits = auditEraConsistency(auditTarget, era, eras, locale);
   }

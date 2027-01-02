@@ -42,6 +42,8 @@ export interface CompiledPattern {
 }
 
 export interface NamespaceNode {
+  id: number;
+  terminal: boolean;
   children: Map<string, NamespaceNode>;
   patterns: CompiledPattern[] | null;
   candidates: Set<CompiledPattern> | null;
@@ -321,7 +323,44 @@ export function compileProject(model: GeneratorModel, lexicon: Lexicon, timer?: 
 
   timer?.mark('topPatterns');
 
-  const namespaceRoot: NamespaceNode = { children: new Map(), patterns: null, candidates: null };
+  let nextNamespaceNodeId = 1;
+  const makeNamespaceNode = (): NamespaceNode => ({
+    id: nextNamespaceNodeId++,
+    terminal: false,
+    children: new Map(),
+    patterns: null,
+    candidates: null,
+  });
+  const namespaceRoot: NamespaceNode = makeNamespaceNode();
+  namespaceRoot.terminal = true;
+
+  const ensureNamespaceNode = (namespace: string): NamespaceNode => {
+    let node = namespaceRoot;
+    for (let i = 0; i < namespace.length; i++) {
+      const char = namespace[i]!;
+      let next = node.children.get(char);
+      if (!next) {
+        next = makeNamespaceNode();
+        node.children.set(char, next);
+      }
+      node = next;
+    }
+    node.terminal = true;
+    return node;
+  };
+
+  // 将模型与词法表中出现的所有命名空间（含子规则与 LEX 内部命名空间）全部注册为终结节点，
+  // 从而保证落在同一 NamespaceNode 的任意两个 key 对全工程所有命名空间具有完全等价的 startsWith 判定。
+  for (const generator of model.gens) {
+    if (generator.namespace) ensureNamespaceNode(generator.namespace);
+  }
+  for (const bucket of lexicon.byFirst.values()) {
+    for (const entries of bucket.values()) {
+      for (const entry of entries) {
+        if (entry.namespace) ensureNamespaceNode(entry.namespace);
+      }
+    }
+  }
 
   const patternNamespaces = (pattern: CompiledPattern): Set<string> => {
     const namespaces = new Set<string>();
@@ -346,12 +385,7 @@ export function compileProject(model: GeneratorModel, lexicon: Lexicon, timer?: 
 
   for (const pattern of topPatterns) {
     for (const namespace of patternNamespaces(pattern)) {
-      let node = namespaceRoot;
-      for (const char of namespace) {
-        let next = node.children.get(char);
-        if (!next) node.children.set(char, (next = { children: new Map(), patterns: null, candidates: null }));
-        node = next;
-      }
+      const node = ensureNamespaceNode(namespace);
       if (!node.patterns) node.patterns = [];
       node.patterns.push(pattern);
     }

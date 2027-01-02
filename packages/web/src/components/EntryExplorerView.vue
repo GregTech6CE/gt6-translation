@@ -2,32 +2,42 @@
   import type { TraceStage } from '@gt6tg/core';
   import type { ReplEntryRow, ReplExplainEntryResult, ReplQueryEntriesResult } from '@gt6tg/runtime';
   import { computed, ref, watch } from 'vue';
+  import { useInfiniteSentinel } from '../composables/useInfiniteSentinel';
   import { resolveLocaleParams, useRepl } from '../composables/useRepl';
   import { useI18n } from '../i18n';
   import NameExprTree from './NameExprTree.vue';
 
   const { state, queryEntries, explainEntry } = useRepl();
-  const { messages } = useI18n();
+  const { messages, formatTemplate } = useI18n();
 
   const search = ref('');
   const entryKind = ref<'all' | 'batch' | 'misc'>('all');
   const onlyEraChanged = ref(false);
   const page = ref(1);
-  const pageSize = 25;
+  const pageSize = 50;
 
   const queryResult = ref<ReplQueryEntriesResult | null>(null);
+  const loadedItems = ref<ReplEntryRow[]>([]);
   const selectedKey = ref<string | null>(null);
   const explanation = ref<ReplExplainEntryResult | null>(null);
   const loadingList = ref(false);
+  const loadingMore = ref(false);
   const loadingExplain = ref(false);
+  const sentinelRef = ref<HTMLElement | null>(null);
 
   let searchTimer: number | undefined;
+  let requestSeq = 0;
 
-  const totalPages = computed(() => Math.max(1, Math.ceil((queryResult.value?.total ?? 0) / pageSize)));
+  const hasMore = computed(() => loadedItems.value.length < (queryResult.value?.total ?? 0));
 
-  async function refreshList(): Promise<void> {
+  async function fetchChunk(targetPage: number, append: boolean): Promise<void> {
     if (state.status !== 'ready') return;
-    loadingList.value = true;
+    if (append && (loadingList.value || loadingMore.value || !hasMore.value)) return;
+
+    const seq = ++requestSeq;
+    if (append) loadingMore.value = true;
+    else loadingList.value = true;
+
     try {
       const loc = resolveLocaleParams(state.locale);
       const res = await queryEntries({
@@ -39,22 +49,54 @@
         entryKind: entryKind.value,
         onlyEraChanged: onlyEraChanged.value,
         search: search.value.trim() || undefined,
-        page: page.value,
+        page: targetPage,
         pageSize,
       });
+      if (seq !== requestSeq) return;
       queryResult.value = res;
-      if (res.items.length > 0) {
-        const keep = res.items.find((item) => item.key === selectedKey.value);
-        const nextRow = keep ?? res.items[0]!;
-        await inspectRow(nextRow);
+      page.value = targetPage;
+
+      if (append) {
+        const existing = new Set(loadedItems.value.map((item) => item.key));
+        const nextItems = res.items.filter((item) => !existing.has(item.key));
+        loadedItems.value = [...loadedItems.value, ...nextItems];
       } else {
-        selectedKey.value = null;
-        explanation.value = null;
+        loadedItems.value = res.items;
+        if (res.items.length > 0) {
+          const keep = res.items.find((item) => item.key === selectedKey.value);
+          const nextRow = keep ?? res.items[0]!;
+          await inspectRow(nextRow);
+        } else {
+          selectedKey.value = null;
+          explanation.value = null;
+        }
       }
     } finally {
-      loadingList.value = false;
+      if (seq === requestSeq) {
+        loadingList.value = false;
+        loadingMore.value = false;
+      }
     }
   }
+
+  function resetAndLoad(): void {
+    void fetchChunk(1, false).catch(() => undefined);
+  }
+
+  function loadMore(): void {
+    if (!hasMore.value || loadingList.value || loadingMore.value) return;
+    void fetchChunk(page.value + 1, true).catch(() => undefined);
+  }
+
+  function scrollToTop(): void {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  useInfiniteSentinel(
+    sentinelRef,
+    () => state.status === 'ready' && hasMore.value && !loadingList.value && !loadingMore.value,
+    loadMore,
+  );
 
   async function inspectRow(row: ReplEntryRow): Promise<void> {
     selectedKey.value = row.key;
@@ -89,21 +131,15 @@
       onlyEraChanged.value,
     ],
     () => {
-      page.value = 1;
-      void refreshList().catch(() => undefined);
+      resetAndLoad();
     },
     { immediate: true },
   );
 
-  watch(page, () => {
-    void refreshList().catch(() => undefined);
-  });
-
   watch(search, () => {
     window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(() => {
-      page.value = 1;
-      void refreshList().catch(() => undefined);
+      resetAndLoad();
     }, 180);
   });
 
@@ -175,14 +211,14 @@
       </span>
     </div>
 
-    <!-- Split workbench: paginated table + sticky provenance inspector -->
+    <!-- Split workbench: infinite-scroll table + sticky provenance inspector -->
     <div class="split-workbench">
       <div>
-        <div v-if="queryResult && queryResult.items.length > 0" class="table-wrap">
+        <div v-if="loadedItems.length > 0" class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>{{ messages.explorer.colKey }}</th>
+                <th class="col-key">{{ messages.explorer.colKey }}</th>
                 <th>{{ messages.explorer.colEn }}</th>
                 <th>{{ messages.explorer.colOutput }}</th>
                 <th>{{ messages.explorer.colKind }}</th>
@@ -191,13 +227,13 @@
             </thead>
             <tbody>
               <tr
-                v-for="row in queryResult.items"
+                v-for="row in loadedItems"
                 :key="row.key"
                 class="clickable-row"
                 :class="{ 'selected-row': row.key === selectedKey }"
                 @click="inspectRow(row)"
               >
-                <td class="mono">{{ row.key }}</td>
+                <td class="mono key-cell">{{ row.key }}</td>
                 <td>{{ row.en }}</td>
                 <td>
                   <strong>{{ row.value }}</strong>
@@ -224,10 +260,25 @@
 
         <div v-else-if="!loadingList" class="empty-box">{{ messages.explorer.emptyTable }}</div>
 
-        <div v-if="queryResult && queryResult.total > pageSize" class="pager">
-          <button type="button" class="btn" :disabled="page <= 1" @click="page--">Prev</button>
-          <span class="muted">{{ page }} / {{ totalPages }}</span>
-          <button type="button" class="btn" :disabled="page >= totalPages" @click="page++">Next</button>
+        <div v-if="queryResult && queryResult.total > 0" ref="sentinelRef" class="infinite-footer">
+          <span class="muted">
+            {{
+              hasMore
+                ? formatTemplate(messages.list.loadedSummary, {
+                    loaded: loadedItems.length,
+                    total: queryResult.total,
+                  })
+                : formatTemplate(messages.list.allLoaded, { total: queryResult.total })
+            }}
+          </span>
+          <span v-if="loadingMore" class="muted">{{ messages.list.loadingMore }}</span>
+          <span v-else-if="hasMore" class="muted">{{ messages.list.scrollHint }}</span>
+          <button v-if="hasMore" type="button" class="btn" :disabled="loadingMore" @click="loadMore">
+            {{ messages.list.loadMoreBtn }}
+          </button>
+          <button v-if="loadedItems.length > pageSize" type="button" class="btn" @click="scrollToTop">
+            {{ messages.list.backToTop }}
+          </button>
         </div>
       </div>
 
@@ -486,7 +537,13 @@
                 </span>
               </div>
               <details class="details-box">
-                <summary>Steps ({{ explanation.gt6Legacy.legacyPatternTrace.steps.length }})</summary>
+                <summary>
+                  {{
+                    formatTemplate(messages.explorer.stepsSummary, {
+                      count: explanation.gt6Legacy.legacyPatternTrace.steps.length,
+                    })
+                  }}
+                </summary>
                 <div class="trace-list">
                   <div
                     v-for="(step, idx) in explanation.gt6Legacy.legacyPatternTrace.steps"

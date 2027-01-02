@@ -76,7 +76,7 @@ $$
    - 规则按声明顺序应用，占位符保护 `excludeSubstrings`（如“下界合金/下界之星/下界石英”在 `mc-1.7.10` 下不被改写为“地狱*”）；
    - `written.book.*` 书页显式跳过时期改写，且在 `explainGt6Key` 中标注 `bypassedBook: true`。
 
-**确定性证明**：Pass 1–5 均无随机性、无迭代顺序敏感竞争（Pass 1–2 按输入键独立求值，Pass 4b/5 仅填补 `!output.has(k)`），最终输出与 `unknown` 集合按 Forge `Configuration` 属性名（剥离 `S:` 与外层引号）UTF-16 码点序稳定排序（`compareGt6LangKeys`），因此在任意平台与运行时下输出逐字节确定。
+**确定性证明与时期管线编译**：Pass 1–5 均无随机性、无迭代顺序敏感竞争（Pass 1–2 按输入键独立求值，Pass 4b/5 仅填补 `!output.has(k)`），最终输出与 `unknown` 集合按 Forge `Configuration` 属性名（剥离 `S:` 与外层引号）UTF-16 码点序稳定排序（`compareGt6LangKeys`），因此在任意平台与运行时下输出逐字节确定。`packages/core/src/kb/era.ts` 对每对 `(config, era)` 在 `WeakMap` 中预编译组合正则快路径与有序规则计划（并提供 `createEraApplier` / `createEraNormalizer` 批量预绑定闭包），使 98%+ 不含时期敏感词的词条在单次原生正则测试后零分配跳过，同时将 `auditEraConsistency` 的嵌套规则重算压为单遍快路径审计。
 
 ---
 
@@ -96,8 +96,8 @@ Track B 用于完整复刻并解释原始 GT6 1.7.10 `.lang` 的声明式生成�
 
 | 引擎 | 核心机制 | 时间复杂度 | 空间复杂度 | 定位 |
 | --- | --- | --- | --- | --- |
-| **`pattern`**（默认） | `compileProject` 递归展开规则 DAG 为 `LIT` / `LEX` / `REDUCE` 指令序列；按命名空间 Trie + 首 token 索引 + `min/max` 长度 + 末 token + 必需字面量过滤；执行器用操作数栈与 `minStackPointer` 回溯恢复 | 编译 $O(C_{\text{pat}} + R_{\text{lex}})$；匹配单条最坏 $O(C_{\text{cand}} \cdot \min(B_{\text{search}},\, \prod_{j} |\text{LEX}_j|))$ | $O(C_{\text{pat}} + R_{\text{lex}} + M)$（与总生成对数 $P$ 解耦） | 默认引擎；低活堆、400 万对爆炸不退化、支持单条 `LIT/LEX/REDUCE/EMIT` trace |
-| **`stream`** | 仅物化被其他规则 `subs` 引用的组 `referenced`；对 `completed-only` 规则使用显式下标进位循环枚举笛卡尔积，**先拼原文并查 `inputValues.has(src)`**，命中后才合并命名空间与拼接译文 | $O(P + K + M)$ | $O(R + M)$ | 语义最简纯 TS oracle；4× addon 大输入速度优；`pattern` 超限/超预算的安全回退 |
+| **`pattern`**（默认） | `compileProject` 将全工程命名空间（含子规则与 `LEX` 内部命名空间）注册为完备 `NamespaceNode` 终结节点并展开 `LIT`/`LEX`/`REDUCE` 指令；执行器复用栈与 `(namespaceNode.id, value)` 批量去重缓存，非 trace 模式下对多操作模式启用 `(opIndex, position)` 死状态记忆化 | 编译 $O(C_{\text{pat}} + R_{\text{lex}})$；失败路径记忆化为 $O(n \cdot |\text{ops}|)$，匹配单条硬上限 $B_{\text{search}}$ | $O(C_{\text{pat}} + R_{\text{lex}} + M)$（与总生成对数 $P$ 解耦） | 默认引擎；低活堆、400 万对爆炸不退化、支持单条 `LIT/LEX/REDUCE/EMIT` trace |
+| **`stream`** | 仅物化被其他规则 `subs` 引用的组 `referenced`；中小规则走 1/2 槽位紧凑循环先拼原文查 `inputValues.has(src)`；单条规则原始笛卡尔积超过阈值（`250,000`）时按需惰性构建按首/尾字符分桶的 UTF-16 有序前缀/后缀索引做双向锚点剪枝，并按原始 `origIdx * stride` 精确还原 `combo` | 中小规则 $O(P + K + M)$；高扇出规则按输入首/尾匹配度剪枝至 $O(U \log U + |A| + |B| + k_A \cdot k_B)$ | $O(R + U + M)$ | 全场景绝对速度优（兼顾 `real`/`scale4` 与 `explode`）；`pattern` 超限/超预算的安全回退 |
 | **`forward`** | 复用 `model.resolveGroup` 全量物化所有 `completed` 组笛卡尔积到 `Map<src, Candidate[]>`，再逐 key 查找 | $O(P + K)$ | $O(P + U)$ | 忠实复刻原始 C++ `Replacer.cpp` 全量物化基线，供基准对照与原理解析 |
 
 ### 2.3 最坏回溯上界与 `maxSearchSteps` 预算机制

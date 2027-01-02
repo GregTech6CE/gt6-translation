@@ -118,6 +118,7 @@ export const zhCNMessages: I18nMessages = {
     dedupApplied: '尾字消重已生效',
     oreAliasRule: '矿石别称特例',
     jaNoAutoDedupNote: '日文使用助词「の」分隔名词，不启用中文尾字自动消重词槽（.ore/.dust/.rock）。',
+    stepsSummary: '执行步骤（{count} 步）',
   },
   lab: {
     gt6ceCardTitle: 'Track A · GT6CE NameExpr AST 实时求值器',
@@ -176,6 +177,9 @@ export const zhCNMessages: I18nMessages = {
     addonEnabled: '已启用',
     addonDisabled: '已关闭',
     addonEntries: '条附属词条',
+    compareOptionEra: 'zh_cn（时期对比）',
+    compareOptionTw: 'zh_tw（地区词 regionVariants）',
+    diffSummary: '共 {total} 条差异 · {protected} 条排除保护（{ms} ms）',
   },
   kb: {
     title: '术语知识库只读浏览器',
@@ -197,5 +201,14 @@ export const zhCNMessages: I18nMessages = {
     colMeta: '准入 / 模板 / 地区与别称',
     colKeys: '绑定语言键',
     emptyKb: '没有匹配的知识库记录',
+    recordSummary: '共 {total} 条记录 · {m} 材料 / {g} 术语 / {e} 实体（{ms} ms）',
+  },
+  list: {
+    loadedSummary: '已加载 {loaded} / {total} 条',
+    loadingMore: '正在加载更多…',
+    loadMoreBtn: '加载更多',
+    scrollHint: '向下滚动自动加载更多',
+    allLoaded: '已全部加载（共 {total} 条）',
+    backToTop: '回到顶部',
   },
 };

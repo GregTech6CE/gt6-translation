@@ -1,87 +1,145 @@
 <script setup lang="ts">
   import type { EraProfileId } from '@gt6tg/core';
-  import type { ReplEraDiffResult, ReplQueryEntriesResult } from '@gt6tg/runtime';
+  import type { ReplEntryRow, ReplEraDiffResult, ReplQueryEntriesResult } from '@gt6tg/runtime';
   import { computed, ref, watch } from 'vue';
+  import { useInfiniteSentinel } from '../composables/useInfiniteSentinel';
   import { resolveLocaleParams, useRepl } from '../composables/useRepl';
   import { useI18n } from '../i18n';
 
+  type EraDiffItem = ReplEraDiffResult['items'][number];
+
   const { state, eraDiff, queryEntries } = useRepl();
-  const { messages, uiLocale } = useI18n();
+  const { messages, uiLocale, formatTemplate } = useI18n();
 
   const fromEra = ref<EraProfileId>('mc-1.20.1+');
   const toEra = ref<EraProfileId>('mc-1.7.10');
   const compareRegion = ref('');
   const diffPage = ref(1);
-  const diffPageSize = 15;
+  const diffPageSize = 30;
   const diffResult = ref<ReplEraDiffResult | null>(null);
+  const diffItems = ref<EraDiffItem[]>([]);
   const loadingDiff = ref(false);
+  const loadingMoreDiff = ref(false);
+  const diffSentinelRef = ref<HTMLElement | null>(null);
 
   const aliasPage = ref(1);
-  const aliasPageSize = 15;
+  const aliasPageSize = 30;
   const aliasResult = ref<ReplQueryEntriesResult | null>(null);
+  const aliasItems = ref<ReplEntryRow[]>([]);
   const loadingAlias = ref(false);
+  const loadingMoreAlias = ref(false);
+  const aliasSentinelRef = ref<HTMLElement | null>(null);
+
+  let diffSeq = 0;
+  let aliasSeq = 0;
 
   const eraOptions: EraProfileId[] = ['mc-1.7.10', 'mc-1.12.2', 'mc-1.20.1+'];
 
-  const diffTotalPages = computed(() => Math.max(1, Math.ceil((diffResult.value?.total ?? 0) / diffPageSize)));
-  const aliasTotalPages = computed(() => Math.max(1, Math.ceil((aliasResult.value?.total ?? 0) / aliasPageSize)));
+  const hasMoreDiff = computed(() => diffItems.value.length < (diffResult.value?.total ?? 0));
+  const hasMoreAlias = computed(() => aliasItems.value.length < (aliasResult.value?.total ?? 0));
 
-  async function refreshDiff(): Promise<void> {
+  async function fetchDiffChunk(targetPage: number, append: boolean): Promise<void> {
     if (state.status !== 'ready') return;
-    loadingDiff.value = true;
+    if (append && (loadingDiff.value || loadingMoreDiff.value || !hasMoreDiff.value)) return;
+    const seq = ++diffSeq;
+    if (append) loadingMoreDiff.value = true;
+    else loadingDiff.value = true;
     try {
-      diffResult.value = await eraDiff({
+      const res = await eraDiff({
         target: state.target,
         fromEra: fromEra.value,
         toEra: toEra.value,
         locale: 'zh_cn',
         compareRegion: compareRegion.value || undefined,
         enabledAddons: [...state.enabledAddons],
-        page: diffPage.value,
+        page: targetPage,
         pageSize: diffPageSize,
       });
+      if (seq !== diffSeq) return;
+      diffResult.value = res;
+      diffPage.value = targetPage;
+      if (append) {
+        const existing = new Set(diffItems.value.map((item) => item.key));
+        diffItems.value = [...diffItems.value, ...res.items.filter((item) => !existing.has(item.key))];
+      } else {
+        diffItems.value = res.items;
+      }
     } finally {
-      loadingDiff.value = false;
+      if (seq === diffSeq) {
+        loadingDiff.value = false;
+        loadingMoreDiff.value = false;
+      }
     }
   }
 
-  async function refreshAliases(): Promise<void> {
+  async function fetchAliasChunk(targetPage: number, append: boolean): Promise<void> {
     if (state.status !== 'ready') return;
-    loadingAlias.value = true;
+    if (append && (loadingAlias.value || loadingMoreAlias.value || !hasMoreAlias.value)) return;
+    const seq = ++aliasSeq;
+    if (append) loadingMoreAlias.value = true;
+    else loadingAlias.value = true;
     try {
       const loc = resolveLocaleParams(state.locale);
-      aliasResult.value = await queryEntries({
+      const res = await queryEntries({
         target: state.target,
         locale: loc.locale,
         region: loc.region,
         era: state.era,
         enabledAddons: [...state.enabledAddons],
         onlySpecialAlias: true,
-        page: aliasPage.value,
+        page: targetPage,
         pageSize: aliasPageSize,
       });
+      if (seq !== aliasSeq) return;
+      aliasResult.value = res;
+      aliasPage.value = targetPage;
+      if (append) {
+        const existing = new Set(aliasItems.value.map((item) => item.key));
+        aliasItems.value = [...aliasItems.value, ...res.items.filter((item) => !existing.has(item.key))];
+      } else {
+        aliasItems.value = res.items;
+      }
     } finally {
-      loadingAlias.value = false;
+      if (seq === aliasSeq) {
+        loadingAlias.value = false;
+        loadingMoreAlias.value = false;
+      }
     }
   }
+
+  function refreshDiff(): void {
+    void fetchDiffChunk(1, false).catch(() => undefined);
+  }
+
+  function loadMoreDiff(): void {
+    if (!hasMoreDiff.value || loadingDiff.value || loadingMoreDiff.value) return;
+    void fetchDiffChunk(diffPage.value + 1, true).catch(() => undefined);
+  }
+
+  function loadMoreAlias(): void {
+    if (!hasMoreAlias.value || loadingAlias.value || loadingMoreAlias.value) return;
+    void fetchAliasChunk(aliasPage.value + 1, true).catch(() => undefined);
+  }
+
+  useInfiniteSentinel(
+    diffSentinelRef,
+    () => state.status === 'ready' && hasMoreDiff.value && !loadingDiff.value && !loadingMoreDiff.value,
+    loadMoreDiff,
+  );
+  useInfiniteSentinel(
+    aliasSentinelRef,
+    () => state.status === 'ready' && hasMoreAlias.value && !loadingAlias.value && !loadingMoreAlias.value,
+    loadMoreAlias,
+  );
 
   watch(
     () => [state.status, state.datasetVersion, state.target, state.locale, state.era, state.enabledAddons.join(',')],
     () => {
-      diffPage.value = 1;
-      aliasPage.value = 1;
-      void refreshDiff().catch(() => undefined);
-      void refreshAliases().catch(() => undefined);
+      void fetchDiffChunk(1, false).catch(() => undefined);
+      void fetchAliasChunk(1, false).catch(() => undefined);
     },
     { immediate: true },
   );
-
-  watch(diffPage, () => {
-    void refreshDiff().catch(() => undefined);
-  });
-  watch(aliasPage, () => {
-    void refreshAliases().catch(() => undefined);
-  });
 
   function toggleAddon(addonId: string, event: Event): void {
     const enabled = (event.target as HTMLInputElement).checked;
@@ -123,24 +181,29 @@
         <div class="control-group">
           <label class="control-label" for="era-region">{{ messages.eraAliases.compareLocaleLabel }}</label>
           <select id="era-region" v-model="compareRegion" class="select-input">
-            <option value="">zh_cn (Era Compare)</option>
-            <option value="zh_tw">zh_tw (regionVariants)</option>
+            <option value="">{{ messages.eraAliases.compareOptionEra }}</option>
+            <option value="zh_tw">{{ messages.eraAliases.compareOptionTw }}</option>
           </select>
         </div>
         <button type="button" class="btn btn-primary" :disabled="loadingDiff" @click="refreshDiff">
           {{ messages.eraAliases.runDiffBtn }}
         </button>
         <span v-if="diffResult" class="muted">
-          {{ diffResult.total }} diff · {{ diffResult.protectedCount }} protected ({{ diffResult.elapsedMs.toFixed(1) }}
-          ms)
+          {{
+            formatTemplate(messages.eraAliases.diffSummary, {
+              total: diffResult.total,
+              protected: diffResult.protectedCount,
+              ms: diffResult.elapsedMs.toFixed(1),
+            })
+          }}
         </span>
       </div>
 
-      <div v-if="diffResult && diffResult.items.length > 0" class="table-wrap">
+      <div v-if="diffItems.length > 0" class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th>{{ messages.eraAliases.colKey }}</th>
+              <th class="col-key">{{ messages.eraAliases.colKey }}</th>
               <th>{{ messages.eraAliases.colBefore }}</th>
               <th>{{ messages.eraAliases.colAfter }}</th>
               <th>{{ messages.eraAliases.colRules }}</th>
@@ -148,8 +211,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in diffResult.items" :key="row.key">
-              <td class="mono">{{ row.key }}</td>
+            <tr v-for="row in diffItems" :key="row.key">
+              <td class="mono key-cell">{{ row.key }}</td>
               <td>{{ row.fromValue }}</td>
               <td>
                 <strong>{{ row.toValue }}</strong>
@@ -169,12 +232,24 @@
           </tbody>
         </table>
       </div>
-      <div v-else class="empty-box">{{ messages.eraAliases.emptyDiff }}</div>
+      <div v-else-if="!loadingDiff" class="empty-box">{{ messages.eraAliases.emptyDiff }}</div>
 
-      <div v-if="diffResult && diffResult.total > diffPageSize" class="pager">
-        <button type="button" class="btn" :disabled="diffPage <= 1" @click="diffPage--">Prev</button>
-        <span class="muted">{{ diffPage }} / {{ diffTotalPages }}</span>
-        <button type="button" class="btn" :disabled="diffPage >= diffTotalPages" @click="diffPage++">Next</button>
+      <div v-if="diffResult && diffResult.total > 0" ref="diffSentinelRef" class="infinite-footer">
+        <span class="muted">
+          {{
+            hasMoreDiff
+              ? formatTemplate(messages.list.loadedSummary, {
+                  loaded: diffItems.length,
+                  total: diffResult.total,
+                })
+              : formatTemplate(messages.list.allLoaded, { total: diffResult.total })
+          }}
+        </span>
+        <span v-if="loadingMoreDiff" class="muted">{{ messages.list.loadingMore }}</span>
+        <span v-else-if="hasMoreDiff" class="muted">{{ messages.list.scrollHint }}</span>
+        <button v-if="hasMoreDiff" type="button" class="btn" :disabled="loadingMoreDiff" @click="loadMoreDiff">
+          {{ messages.list.loadMoreBtn }}
+        </button>
       </div>
     </section>
 
@@ -185,19 +260,19 @@
       </div>
       <p class="muted card-desc">{{ messages.eraAliases.aliasSectionDesc }}</p>
 
-      <div v-if="aliasResult && aliasResult.items.length > 0" class="table-wrap">
+      <div v-if="aliasItems.length > 0" class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th>{{ messages.explorer.colKey }}</th>
+              <th class="col-key">{{ messages.explorer.colKey }}</th>
               <th>{{ messages.explorer.colEn }}</th>
               <th>{{ messages.explorer.colOutput }}</th>
               <th>{{ messages.explorer.colRule }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in aliasResult.items" :key="row.key">
-              <td class="mono">{{ row.key }}</td>
+            <tr v-for="row in aliasItems" :key="row.key">
+              <td class="mono key-cell">{{ row.key }}</td>
               <td>{{ row.en }}</td>
               <td>
                 <strong>{{ row.value }}</strong>
@@ -211,10 +286,22 @@
       </div>
       <div v-else-if="!loadingAlias" class="empty-box">{{ messages.explorer.emptyTable }}</div>
 
-      <div v-if="aliasResult && aliasResult.total > aliasPageSize" class="pager">
-        <button type="button" class="btn" :disabled="aliasPage <= 1" @click="aliasPage--">Prev</button>
-        <span class="muted">{{ aliasPage }} / {{ aliasTotalPages }}</span>
-        <button type="button" class="btn" :disabled="aliasPage >= aliasTotalPages" @click="aliasPage++">Next</button>
+      <div v-if="aliasResult && aliasResult.total > 0" ref="aliasSentinelRef" class="infinite-footer">
+        <span class="muted">
+          {{
+            hasMoreAlias
+              ? formatTemplate(messages.list.loadedSummary, {
+                  loaded: aliasItems.length,
+                  total: aliasResult.total,
+                })
+              : formatTemplate(messages.list.allLoaded, { total: aliasResult.total })
+          }}
+        </span>
+        <span v-if="loadingMoreAlias" class="muted">{{ messages.list.loadingMore }}</span>
+        <span v-else-if="hasMoreAlias" class="muted">{{ messages.list.scrollHint }}</span>
+        <button v-if="hasMoreAlias" type="button" class="btn" :disabled="loadingMoreAlias" @click="loadMoreAlias">
+          {{ messages.list.loadMoreBtn }}
+        </button>
       </div>
     </section>
 

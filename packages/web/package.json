@@ -2,7 +2,7 @@
   "name": "@gt6tg/web",
   "version": "0.1.0",
   "private": true,
-  "description": "只读多语言可解释翻译 REPL（Vue 3 + Naive UI + 浏览器 Dedicated Worker），支持 GitHub Raw 实时加载、本地拖放与轻量内置示例。",
+  "description": "只读多语言可解释翻译 REPL（Vue 3 语义化原生组件 + 浏览器 Dedicated Worker），支持 GitHub Raw 实时加载、本地拖放与轻量内置示例。",
   "type": "module",
   "scripts": {
     "dev": "vite",

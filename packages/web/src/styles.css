@@ -569,6 +569,17 @@ body,
   word-break: break-word;
 }
 
+.data-table th.col-key {
+  min-width: 210px;
+}
+
+.data-table td.key-cell {
+  min-width: 210px;
+  max-width: 300px;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
 .data-table tbody tr:last-child td {
   border-bottom: none;
 }
@@ -616,11 +627,17 @@ body,
   border-bottom: none;
 }
 
-.pager {
+.infinite-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   margin-top: 10px;
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
 }
 
 .empty-box {
